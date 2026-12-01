@@ -4121,10 +4121,8 @@ const VB_IFRAME_CSS='position:absolute;top:50%;left:50%;transform:translate(-50%
   +'width:148%;height:148%;border:none;pointer-events:none;background:#000;';
 let _videoBgActive=false, _videoBgFaded=false, _videoBgEnding=false;
 // _vbPlayer = vídeo VISÍVEL, sempre mudo — só decoração, pode soluçar sem afetar o jogo.
-// _vbAudioPlayer = player escondido/minúsculo (qualidade mínima, bem mais resistente a
-// buffer) que toca o SOM de verdade e é a autoridade do relógio das notas. Antes um
-// player só fazia os três papéis (vídeo+som+relógio) e qualquer soluço travava tudo
-// junto; separando, um soluço no vídeo grande vira só um piscar de imagem.
+// No caminho legado sem MP3, _vbAudioPlayer toca o áudio e controla o relógio;
+// na biblioteca oficial, o AudioContext do MP3 é a fonte e o clipe fica decorativo.
 let _vbPlayer=null, _vbAudioPlayer=null, _ytApiReady=false, _ytApiLoading=false;
 let _videoStartPending=false; // mobile: vídeo já toca desde o toque; no GO só reancora (seekTo 0)
 // BUG CORRIGIDO (jul/2026): "Com Clipe" sem música na 1ª jogada de uma faixa.
@@ -4580,9 +4578,11 @@ function syncVideoBg(){
   if(bgMode!=='video'||!_videoBgActive||_videoBgEnding) return;
   if(gameState!=='playing') return;
   let cur=0,dur=0;
-  const clk=_vbAudioPlayer||_vbPlayer; // relógio de verdade vem do player de áudio
+  const clk=_vbAudioPlayer||_vbPlayer; // usado como relógio só no caminho sem MP3
   if(clk&&clk.getDuration){ try{cur=clk.getCurrentTime()||0;dur=clk.getDuration()||0;}catch(_){} }
-  if(dur>1){
+  // Com a biblioteca oficial, o MP3 controla a partida; a duração do clipe
+  // não pode encerrar o jogo antes do fim do áudio.
+  if(!audioBuffer && dur>1){
     const rem=dur-cur;
     if(rem<=2.2 && !_vbVisibleGivenUp){ // fade nos últimos ~2s
       const wrap=document.getElementById('videoBgWrap');
@@ -6933,11 +6933,10 @@ function runCountdown(){
       }
       setTimeout(()=>{
         overlay.classList.add('off');overlay.innerHTML='';
-        // Modo vídeo: só libera a partida (minions/notas) quando o player de
-        // áudio/relógio já estiver REALMENTE tocando — sem isso, em rede lenta
-        // (1ª partida do dia) o jogo começava "no escuro" enquanto ainda carregava.
+        // No fluxo antigo sem MP3, aguarda o player do YouTube tocar. Na
+        // biblioteca oficial, o áudio já tem seu próprio relógio e não espera o clipe.
         let videoPlaying=true;
-        if(bgMode==='video'&&lastVideoUrl){
+        if(bgMode==='video'&&lastVideoUrl&&!audioBuffer){
           videoPlaying=false;
           const clk=_vbAudioPlayer||_vbPlayer;
           try{ if(clk&&window.YT&&clk.getPlayerState) videoPlaying=(clk.getPlayerState()===YT.PlayerState.PLAYING); }catch(_){}
