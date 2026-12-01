@@ -334,11 +334,47 @@ html.gfx-low .go-btn.home-start{backdrop-filter:none;-webkit-backdrop-filter:non
 .play-title-bot{font-family:var(--font-pixel);font-size:clamp(18px,2.8vw,36px);font-weight:400;letter-spacing:0;line-height:1;background:linear-gradient(90deg,#ff2d92,#a855f7,#00c8ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 .play-hint{font-size:13px;color:rgba(255,255,255,.4);margin:10px 0 28px;letter-spacing:.5px}
 
-.play-url-row{width:100%;max-width:540px;display:flex;flex-direction:column;gap:14px;align-items:center}
+.play-url-row{width:100%;max-width:780px;display:flex;flex-direction:column;gap:14px;align-items:center}
 .url-in{width:100%;background:rgba(255,255,255,0.07);border:1.5px solid rgba(255,255,255,0.14);border-radius:12px;color:#fff;font-family:var(--font-ui);font-size:11px;padding:14px 18px;outline:none;transition:border-color .2s,box-shadow .2s,background .2s;-webkit-user-select:text;user-select:text;letter-spacing:1px}
 .url-in:focus{border-color:rgba(255,45,146,.6);box-shadow:0 0 24px rgba(255,45,146,.2);background:rgba(255,45,146,.06)}
 .url-in::placeholder{color:rgba(255,255,255,0.25)}
 .url-in option{background:#121027;color:#fff}
+.wave-library{width:100%;padding:20px;border:1px solid rgba(255,255,255,.1);border-radius:18px;background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.025))}
+.wave-library-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:16px}
+.wave-library-eyebrow{font-size:9px;font-weight:800;letter-spacing:2px;color:#7ff0ff}
+.wave-library-title{margin-top:5px;font-family:var(--font-pixel);font-size:14px;font-weight:900;color:#fff;letter-spacing:1px}
+.wave-library-subtitle{margin-top:6px;font-size:11px;line-height:1.5;color:rgba(255,255,255,.5)}
+.wave-library-count{flex-shrink:0;padding:7px 10px;border:1px solid rgba(127,240,255,.2);border-radius:999px;background:rgba(127,240,255,.06);color:#9fefff;font-size:10px;font-weight:700}
+.wave-library-search{width:100%;height:42px;padding:0 14px 0 40px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(0,0,0,.2);color:#fff;font:inherit;font-size:12px;outline:none}
+.wave-library-search:focus{border-color:rgba(127,240,255,.5);box-shadow:0 0 0 3px rgba(127,240,255,.08)}
+.wave-library-search::placeholder{color:rgba(255,255,255,.32)}
+.wave-library-search-wrap{position:relative;margin-bottom:12px}
+.wave-library-search-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.6;pointer-events:none}
+.wave-library-filters{display:flex;flex-direction:column;gap:9px;margin-bottom:16px}
+.wave-filter-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.wave-filter-label{width:68px;flex-shrink:0;color:rgba(255,255,255,.38);font-size:8px;font-weight:800;letter-spacing:1.2px}
+.wave-filter-btn{padding:7px 11px;border:1px solid rgba(255,255,255,.11);border-radius:999px;background:rgba(255,255,255,.035);color:rgba(255,255,255,.63);font-family:var(--font-ui);font-size:9px;font-weight:700;cursor:pointer;transition:all .16s}
+.wave-filter-btn:hover{border-color:rgba(127,240,255,.34);color:#fff}
+.wave-filter-btn.active{border-color:rgba(127,240,255,.5);background:rgba(127,240,255,.12);color:#a6f5ff}
+.wave-song-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.wave-song-card{min-width:0;padding:0;overflow:hidden;border:1px solid rgba(255,255,255,.1);border-radius:13px;background:rgba(255,255,255,.035);color:#fff;font:inherit;text-align:left;cursor:pointer;transition:transform .16s,border-color .16s,background .16s,box-shadow .16s}
+.wave-song-card:hover{transform:translateY(-2px);border-color:rgba(127,240,255,.4);background:rgba(127,240,255,.055)}
+.wave-song-card.selected{border-color:#7ff0ff;background:rgba(127,240,255,.09);box-shadow:0 0 0 1px rgba(127,240,255,.18),0 8px 24px rgba(0,190,255,.12)}
+.wave-song-cover{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;overflow:hidden;background:radial-gradient(circle at 30% 25%,rgba(255,45,146,.42),transparent 42%),linear-gradient(135deg,#25134a,#102a50 58%,#11213b)}
+.wave-song-cover::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(6,7,20,.62))}
+.wave-song-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.wave-song-cover-fallback{font-size:28px;filter:drop-shadow(0 0 12px rgba(127,240,255,.38))}
+.wave-song-cover-badge{position:absolute;left:8px;bottom:7px;z-index:1;padding:4px 6px;border:1px solid rgba(255,255,255,.22);border-radius:5px;background:rgba(4,5,17,.7);color:#d8faff;font-size:7px;font-weight:900;letter-spacing:.8px}
+.wave-song-selected-mark{position:absolute;top:8px;right:8px;z-index:2;display:none;width:24px;height:24px;align-items:center;justify-content:center;border-radius:50%;background:#7ff0ff;color:#08101c;font-size:13px;font-weight:900;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.wave-song-card.selected .wave-song-selected-mark{display:flex}
+.wave-song-card-info{padding:10px 11px 11px}
+.wave-song-card-title{min-height:28px;font-size:10px;font-weight:800;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.wave-song-card-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;color:rgba(255,255,255,.46);font-size:8px;font-weight:700;letter-spacing:.4px}
+.wave-song-empty{padding:28px 14px;border:1px dashed rgba(255,255,255,.14);border-radius:12px;color:rgba(255,255,255,.55);font-size:11px;line-height:1.6;text-align:center}
+.wave-play-actions{display:flex;align-items:stretch;gap:12px;width:100%}
+#panelPlay .play-char-badge,#panelPlay .go-btn{max-width:none;flex:1}
+@media(max-width:620px){.wave-library{padding:14px}.wave-song-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wave-library-title{font-size:11px}.wave-play-actions{flex-direction:column}}
+@media(max-width:380px){.wave-song-grid{grid-template-columns:1fr}.wave-filter-label{width:54px}.wave-library-count{font-size:8px;padding:6px 8px}}
 .wave-suggestion{width:100%;padding:16px;border:1px solid rgba(127,240,255,.2);border-radius:14px;background:rgba(127,240,255,.045);text-align:left}
 .wave-suggestion-title{font-size:12px;font-weight:800;letter-spacing:1.2px;color:#7ff0ff}
 .wave-suggestion-copy{margin:6px 0 12px;font-size:12px;line-height:1.55;color:rgba(255,255,255,.58)}
@@ -2253,24 +2289,58 @@ html.m-menu.m-land .cspot-ability{padding:8px 12px}
     </div>
 
     <!-- PLAY PANEL -->
-    <div class="menu-panel off" id="panelPlay">
+    <div class="menu-panel off" id="panelPlay" style="justify-content:flex-start;padding-top:18px">
       <div class="play-icon">▶</div>
       <div class="play-title-top">PRONTO PARA</div>
       <div class="play-title-bot">JOGAR?</div>
       <div class="play-hint">O ritmo e o áudio vêm do MP3 oficial. Clipe do YouTube é apenas visual.</div>
       <div class="play-url-row">
-        <select class="url-in" id="waveSongSelect" aria-label="Escolha uma música">
+        <div class="wave-library">
+          <div class="wave-library-head">
+            <div>
+              <div class="wave-library-eyebrow">BIBLIOTECA OFICIAL</div>
+              <div class="wave-library-title">ESCOLHA SUA MÚSICA</div>
+              <div class="wave-library-subtitle">Selecione uma faixa para ver a capa e jogar no ritmo do MP3.</div>
+            </div>
+            <div class="wave-library-count" id="waveSongCount">0 músicas</div>
+          </div>
+          <div class="wave-library-search-wrap">
+            <span class="wave-library-search-icon">⌕</span>
+            <input id="waveSongSearch" class="wave-library-search" type="search" placeholder="Buscar por nome da música..." autocomplete="off"
+              oninput="setWaveSongSearch(this.value)" aria-label="Buscar músicas oficiais">
+          </div>
+          <div class="wave-library-filters">
+            <div class="wave-filter-row" role="group" aria-label="Filtrar por clipe">
+              <span class="wave-filter-label">CLIPE</span>
+              <button type="button" class="wave-filter-btn active" data-wave-filter="clip" data-filter-value="all" onclick="setWaveSongFilter('clip','all')">Todos</button>
+              <button type="button" class="wave-filter-btn" data-wave-filter="clip" data-filter-value="yes" onclick="setWaveSongFilter('clip','yes')">Com clipe</button>
+              <button type="button" class="wave-filter-btn" data-wave-filter="clip" data-filter-value="no" onclick="setWaveSongFilter('clip','no')">Sem clipe</button>
+            </div>
+            <div class="wave-filter-row" role="group" aria-label="Filtrar por duração">
+              <span class="wave-filter-label">DURAÇÃO</span>
+              <button type="button" class="wave-filter-btn active" data-wave-filter="duration" data-filter-value="all" onclick="setWaveSongFilter('duration','all')">Qualquer</button>
+              <button type="button" class="wave-filter-btn" data-wave-filter="duration" data-filter-value="short" onclick="setWaveSongFilter('duration','short')">Até 3 min</button>
+              <button type="button" class="wave-filter-btn" data-wave-filter="duration" data-filter-value="medium" onclick="setWaveSongFilter('duration','medium')">3–6 min</button>
+              <button type="button" class="wave-filter-btn" data-wave-filter="duration" data-filter-value="long" onclick="setWaveSongFilter('duration','long')">Mais de 6 min</button>
+            </div>
+          </div>
+          <div class="wave-song-grid" id="waveSongGrid"></div>
+          <div class="wave-song-empty" id="waveSongEmpty" style="display:none"></div>
+        </div>
+        <select id="waveSongSelect" aria-hidden="true" tabindex="-1" style="display:none">
           <option value="">Carregando músicas oficiais…</option>
         </select>
         <div id="urlMsg" class="url-msg" style="display:none"></div>
-        <div class="play-char-badge" onclick="showMenuPanel('panelChar',document.getElementById('mnBtn4'))">
-          <div class="play-char-info">
-            <div class="play-char-label">PERSONAGEM</div>
-            <div class="play-char-name" id="playCharName">DODOCO</div>
+        <div class="wave-play-actions">
+          <div class="play-char-badge" onclick="showMenuPanel('panelChar',document.getElementById('mnBtn4'))">
+            <div class="play-char-info">
+              <div class="play-char-label">PERSONAGEM</div>
+              <div class="play-char-name" id="playCharName">DODOCO</div>
+            </div>
+            <div class="play-char-star">★</div>
           </div>
-          <div class="play-char-star">★</div>
+          <button class="go-btn" onclick="startLoad()">▶ JOGAR</button>
         </div>
-        <button class="go-btn" onclick="startLoad()">▶ JOGAR</button>
         <div class="wave-suggestion">
           <div class="wave-suggestion-title">SUGESTÃO DE MÚSICA</div>
           <div class="wave-suggestion-copy">Deixe aqui o link do vídeo do YouTube que você gostaria de ouvir no jogo. Nossos DJs administradores vão analisar a sugestão e poderão adicioná-la à biblioteca oficial.</div>
@@ -6134,6 +6204,118 @@ function showCookieHelp(){
 }
 
 
+const waveSongFilters={search:'',clip:'all',duration:'all'};
+
+function renderWaveSongGrid(){
+  const grid=document.getElementById('waveSongGrid');
+  const empty=document.getElementById('waveSongEmpty');
+  const count=document.getElementById('waveSongCount');
+  const select=document.getElementById('waveSongSelect');
+  if(!grid||!empty) return;
+
+  const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const query=normalize(waveSongFilters.search);
+  const songs=FIXED_WAVE_SONGS.filter(song=>{
+    if(query&&!normalize(song.name).includes(query)) return false;
+    const hasClip=/^[\w-]{11}$/.test(song.clipVideoId||'');
+    if(waveSongFilters.clip==='yes'&&!hasClip) return false;
+    if(waveSongFilters.clip==='no'&&hasClip) return false;
+    const duration=Number(song.duration)||0;
+    if(waveSongFilters.duration==='short'&&(!duration||duration>180)) return false;
+    if(waveSongFilters.duration==='medium'&&(duration<=180||duration>360)) return false;
+    if(waveSongFilters.duration==='long'&&duration<=360) return false;
+    return true;
+  });
+  if(count) count.textContent=`${songs.length} de ${FIXED_WAVE_SONGS.length} músicas`;
+  grid.innerHTML='';
+  if(!FIXED_WAVE_SONGS.length){
+    empty.textContent='Ainda não há músicas oficiais publicadas. Quando o RH adicionar uma faixa, ela aparecerá aqui.';
+    empty.style.display='block';
+    return;
+  }
+  if(!songs.length){
+    empty.textContent='Nenhuma música encontrada com essa busca e esses filtros.';
+    empty.style.display='block';
+    return;
+  }
+  empty.style.display='none';
+
+  songs.forEach(song=>{
+    const videoId=/^[\w-]{11}$/.test(song.clipVideoId||'')?song.clipVideoId:'';
+    const selected=select?.value===song.id;
+    const card=document.createElement('button');
+    card.type='button';
+    card.className=`wave-song-card${selected?' selected':''}`;
+    card.dataset.songId=song.id;
+    card.setAttribute('aria-pressed',String(selected));
+    card.setAttribute('aria-label',`Selecionar ${song.name}`);
+
+    const cover=document.createElement('div');
+    cover.className='wave-song-cover';
+    const fallback=document.createElement('span');
+    fallback.className='wave-song-cover-fallback';
+    fallback.textContent='♫';
+    cover.appendChild(fallback);
+    if(videoId){
+      const image=document.createElement('img');
+      image.src=`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+      image.alt='';
+      image.loading='lazy';
+      image.onerror=()=>{ image.style.display='none'; };
+      cover.appendChild(image);
+    }
+    const coverBadge=document.createElement('span');
+    coverBadge.className='wave-song-cover-badge';
+    coverBadge.textContent=videoId?'CLIPE VISUAL':'MP3 OFICIAL';
+    cover.appendChild(coverBadge);
+    const mark=document.createElement('span');
+    mark.className='wave-song-selected-mark';
+    mark.textContent='✓';
+    cover.appendChild(mark);
+
+    const info=document.createElement('div');
+    info.className='wave-song-card-info';
+    const title=document.createElement('div');
+    title.className='wave-song-card-title';
+    title.textContent=song.name||'Música oficial';
+    const meta=document.createElement('div');
+    meta.className='wave-song-card-meta';
+    const duration=document.createElement('span');
+    duration.textContent=Number(song.duration)>0?`⏱ ${fmtDur(Number(song.duration))}`:'FAIXA OFICIAL';
+    const clip=document.createElement('span');
+    clip.textContent=videoId?'COM CLIPE':'SEM CLIPE';
+    meta.append(duration,clip);
+    info.append(title,meta);
+    card.append(cover,info);
+    card.addEventListener('click',()=>selectFixedWaveSong(song.id));
+    grid.appendChild(card);
+  });
+}
+
+function setWaveSongSearch(value){
+  waveSongFilters.search=value||'';
+  renderWaveSongGrid();
+}
+
+function setWaveSongFilter(key,value){
+  waveSongFilters[key]=value;
+  document.querySelectorAll(`[data-wave-filter="${key}"]`).forEach(button=>{
+    button.classList.toggle('active',button.dataset.filterValue===value);
+  });
+  renderWaveSongGrid();
+}
+
+function selectFixedWaveSong(id){
+  const select=document.getElementById('waveSongSelect');
+  if(!select||!FIXED_WAVE_SONGS.some(song=>song.id===id)) return;
+  select.value=id;
+  document.querySelectorAll('.wave-song-card').forEach(card=>{
+    const selected=card.dataset.songId===id;
+    card.classList.toggle('selected',selected);
+    card.setAttribute('aria-pressed',String(selected));
+  });
+}
+
 function renderFixedWaveSongs(){
   const select=document.getElementById('waveSongSelect');
   if(!select) return;
@@ -6142,6 +6324,7 @@ function renderFixedWaveSongs(){
     const option=document.createElement('option');
     option.value=''; option.textContent='Nenhuma música oficial publicada';
     select.appendChild(option);
+    renderWaveSongGrid();
     return;
   }
   FIXED_WAVE_SONGS.forEach((song,index)=>{
@@ -6151,6 +6334,7 @@ function renderFixedWaveSongs(){
     if(index===0) option.selected=true;
     select.appendChild(option);
   });
+  renderWaveSongGrid();
 }
 
 function getSuggestionVideoId(value){
@@ -12627,7 +12811,7 @@ function libReplay(idx){
   if(!e){ goMenu(); return; }
   if(e.fixedSongId){
     const select=document.getElementById('waveSongSelect');
-    if(select) select.value=e.fixedSongId;
+    if(select) selectFixedWaveSong(e.fixedSongId);
     return startLoad();
   }
   const msg=document.getElementById('urlMsg');
