@@ -10297,6 +10297,11 @@ const WG_SPIKE_DAMAGE = 20;
 const WG_SPIKE_MIN_INTERVAL = 10;
 const WG_SPIKE_INTERVAL_RANGE = 5;
 const WG_SPIKE_SPEED = 0.25;
+const WG_SPIKE_AIR_HOLD = 0.85;
+const WG_BOSS_HP_FLOOR = 0.12;
+const WG_SUPERNOVA_TELEPORT_DURATION = 0.06;
+const WG_SUPERNOVA_STRIKE_END = 0.27;
+const WG_SUPERNOVA_BEAST_SCALE = 1.10;
 const WG_TRAVEL = 1.7;    // segundos que o inimigo leva entrando pela direita
 const WG_AIR_HOLD = 0.40; // tempo que a Mizuki fica na linha do ar após apertar W
 // Habilidade 'auto' (Venebra/Ashen/Icy/Supernova): em vez de ficar parada flutuando, o
@@ -10764,7 +10769,7 @@ function wgResolveLaserBlast(st){
   if(attack.fired) return;
   attack.fired=true;
 
-  const floorHp=WG.bossMaxHp*0.10;
+  const floorHp=WG.bossMaxHp*WG_BOSS_HP_FLOOR;
   const damage=Math.min(WG.bossMaxHp*0.35,Math.max(0,WG.bossHp-floorHp));
   WG.bossHp=Math.max(floorHp,WG.bossHp-WG.bossMaxHp*0.35);
   WG.bossHitFx=1; WG.bossShake=26;
@@ -10865,6 +10870,17 @@ function wgUpdateSpikeObstacle(st,dt){
   }
 }
 
+function wgSpikeNearForJump(){
+  const spike=WG.spikeObstacle;
+  if(!spike) return false;
+  const distance=spike.x-WG.hitX, half=spike.width*.5;
+  return distance<=WG.charH*1.35+half&&distance>=-(WG.charH*.55+half);
+}
+function wgAirHoldDuration(){ return wgSpikeNearForJump()?WG_SPIKE_AIR_HOLD:WG_AIR_HOLD; }
+function wgExtendJumpNearSpike(wasAirborne){
+  if(wasAirborne&&wgSpikeNearForJump()) WG.airTimer=Math.max(WG.airTimer,WG_SPIKE_AIR_HOLD);
+}
+
 // Ação (keydown): 'air' (W → sobe pra linha) ou 'ground' (S → bate no chão)
 function wgAction(kind){
   if(gameState!=='playing') return;
@@ -10887,7 +10903,7 @@ function wgAction(kind){
     return;
   }
   if(WG.holds[kind]) return; // já segurando
-  if(kind==='air'){ WG.airTimer=WG_AIR_HOLD; WG.airAnimT=0; }
+  if(kind==='air'){ WG.airTimer=wgAirHoldDuration(); WG.airAnimT=0; }
   else            { WG.atkTimer=0.24; }
   const st=songTime();
   let best=null,bestD=9999;
@@ -10965,19 +10981,23 @@ function spawnDeadMinion(x,y,air){
 }
 
 // Dano ao boss durante a partida (via commitHit). Nunca zera aqui — o golpe
-// final fica pro FINISHER no fim da música (piso em 12% da vida).
+// final fica pro FINISHER no fim da música.
 function wgDamageBoss(perf){
   if(WG.bossDefeated || WG.phase!=='play') return;
   const dmg = perf ? (WG.bossDmgPerfect||1) : (WG.bossDmgGood||0.6);
-  WG.bossHp = Math.max(WG.bossMaxHp*0.10, WG.bossHp - dmg); // piso só pra nunca morrer antes do finisher
+  WG.bossHp = Math.max(WG.bossMaxHp*WG_BOSS_HP_FLOOR, WG.bossHp - dmg);
   WG.bossHitFx=1; WG.bossShake=8;
   const bx=CW*0.85, by=WG.floorFeet-WG.charH*0.95;
   WG.dmgNums.push({x:bx+(Math.random()*50-25), y:by, life:1, val:perf?'-100':'-60', color:perf?'#ffd34d':'#fff'});
 }
 
 // ── FINISHER: no fim da música, o jogador chuta o boss até derrotá-lo ──
+function wgFinisherEligibleAt(){
+  if(songDuration>0) return Math.max(0,songDuration-6.5);
+  return chart.reduce((latest,n)=>Math.max(latest,n.hitTime+(n.holdDur||0)),0);
+}
 function wgEnterFinisher(){
-  if(WG.phase!=='play') return;
+  if(WG.phase!=='play'||songTime()<wgFinisherEligibleAt()) return;
   WG.phase='finisher'; WG.finisherStart=songTime(); WG.finisherKicks=0; WG.finisherNeed=wgDiff().kicks;
   WG.finisherStartHp=Math.max(WG.bossMaxHp*0.05, WG.bossHp); // continua de onde a música deixou
   WG.attack=null; WG.waving=false; WG.waveT=0; wgHoldSfxStop();
@@ -11021,7 +11041,7 @@ function wgStartFinisherWave(){
 }
 
 function wgBossDie(){
-  if(WG.bossDefeated) return;
+  if(WG.bossDefeated||WG.phase!=='finisher'||(songDuration>0&&songTime()<songDuration)) return;
   WG.bossDefeated=true; WG.bossDefeatT=0; WG.phase='done';
   addJudge(CW*0.5, CH*0.36, '★ BOSS DERROTADO! ★', '#ffd34d');
   const bx=CW*0.85, by=WG.floorFeet-WG.charH*0.9;
@@ -11771,7 +11791,9 @@ function drawWargame(t){
   const holdingAir = !!WG.holds.air, holdingGround = !!WG.holds.ground;
 
   // ── Estado/animação da Mizuki ──
+  const wasAirborne=WG.airTimer>0||WG.feetY<WG.floorFeet-WG.charH*.18;
   if(WG.airTimer>0) WG.airTimer-=dt;
+  wgExtendJumpNearSpike(wasAirborne);
   if(WG.atkTimer>0) WG.atkTimer-=dt;
   // Habilidade 'auto' ativa: o personagem fica PULANDO sem parar (ver wgHop) — não some
   // no chão entre uma nota e outra nem fica parado no ar. Segurando nota (hold) ou
@@ -11874,8 +11896,7 @@ function drawWargame(t){
     }
     // Entrada no FINISHER
     if(WG.phase==='play' && !WG.bossDefeated && !WG.attack && !WG.laserAttack){
-      const allDone = chart.every(n=>n.state!=='pending'&&n.state!=='holding');
-      if((songDuration>0 ? st>=songDuration-6.5 : allDone)) wgEnterFinisher();
+      if(st>=wgFinisherEligibleAt()) wgEnterFinisher();
     }
     // Finalização (~5s): voa(0-1.4) → carrega(1.4-2.4) → atira flecha(2.4-3.3) → raio(3.3-4.7) → derrota
     if(WG.waving){
@@ -12044,11 +12065,17 @@ function drawWargame(t){
   const supernovaBeastActive=wgIsSupernovaAbility()&&WG.abilityKind==='auto'
     &&(wgAbilityActive()||WG.supernovaAttackT>0)
     &&WG.phase==='play'&&!WG.attack&&!WG.laserAttack&&!WG.waving;
+  if(supernovaBeastActive&&WG.supernovaAttackT>0){
+    const elapsed=WG_SUPERNOVA_ATTACK_DURATION-WG.supernovaAttackT;
+    const homeX=drawX, homeFeet=feet, targetX=WG.supernovaAttackX-chH*.42, targetFeet=WG.supernovaAttackY+chH*.5;
+    const position=wgSupernovaTeleportPosition(elapsed,homeX,homeFeet,targetX,targetFeet);
+    drawX=position.x; feet=position.feet;
+  }
   const transformRaw=supernovaBeastActive
     ? Math.max(0,Math.min(1,(st-WG.abilityStartedAt)/WG_SUPERNOVA_TRANSFORM_DURATION))
     : 0;
   const transformProgress=transformRaw*transformRaw*(3-2*transformRaw);
-  const chDraw = chH * wgCharScale() * (supernovaBeastActive?1.18:1);   // altura VISUAL (por personagem); pés continuam ancorados em `feet`
+  const chDraw = chH * wgCharScale() * (supernovaBeastActive?WG_SUPERNOVA_BEAST_SCALE:1);   // altura VISUAL (por personagem); pés continuam ancorados em `feet`
   // Aura da habilidade especial: atrás do sprite, "vindo de dentro" dela.
   if(wgAbilityActive()) wgDrawAbilityAura(drawX, feet-chDraw*0.5, chDraw, st);
   wgDrawLaserAttack(drawX,feet,chDraw,glow);
@@ -12540,6 +12567,31 @@ function updateHoldNotes(){
   }
 }
 
+function wgSupernovaStrike(minionX,laneY,air){
+  const targetX=Math.max(WG.hitX-WG.charH*.25,Math.min(WG.hitX+WG.charH*1.35,minionX));
+  WG.supernovaAttackT=WG_SUPERNOVA_ATTACK_DURATION;
+  WG.supernovaAttackX=targetX;
+  WG.supernovaAttackY=laneY;
+  rings.push({x:WG.charX+WG.charH*.28,y:WG.feetY-WG.charH*.5,r:4,maxR:WG.charH*.34,life:.42,decay:.08,color:'#ff42e9',w:6,flash:true});
+  rings.push({x:targetX,y:laneY,r:4,maxR:WG.charH*.38,life:.5,decay:.07,color:'#ff7aef',w:7,flash:true});
+  spawnBurst(targetX,laneY,'#ff42e9',20);
+  wgHitFx(targetX,laneY,true,air?C_AIR:C_GROUND);
+  wgSfx('kick');
+  spawnDeadMinion(targetX,laneY,air);
+}
+
+function wgSupernovaTeleportPosition(elapsed,homeX,homeFeet,targetX,targetFeet){
+  const t=Math.max(0,Math.min(WG_SUPERNOVA_ATTACK_DURATION,elapsed));
+  const ease=p=>{ const x=Math.max(0,Math.min(1,p)); return x*x*(3-2*x); };
+  if(t<WG_SUPERNOVA_TELEPORT_DURATION){
+    const p=ease(t/WG_SUPERNOVA_TELEPORT_DURATION);
+    return {x:homeX+(targetX-homeX)*p,feet:homeFeet+(targetFeet-homeFeet)*p};
+  }
+  if(t<WG_SUPERNOVA_STRIKE_END) return {x:targetX,feet:targetFeet};
+  const p=ease((t-WG_SUPERNOVA_STRIKE_END)/(WG_SUPERNOVA_ATTACK_DURATION-WG_SUPERNOVA_STRIKE_END));
+  return {x:targetX+(homeX-targetX)*p,feet:targetFeet+(homeFeet-targetFeet)*p};
+}
+
 function updateMisses(){
   if(gameState!=='playing') return;
   const st=songTime();
@@ -12557,20 +12609,19 @@ function updateMisses(){
     if(wgLaserAttack&&n.hitTime<=WG.laserAttack.endSongTime) continue;
     if(wgSpecial){ if(n.hitTime<=st+0.3) n.state='gone'; continue; }
     if(wgAbilityTransforming) continue;
-    if(wgAbilityAuto && st>=n.hitTime){
-      const air=wgIsAir(n), laneY=air?WG.airNoteY:WG.groundNoteY;
+    const air=wgIsAir(n), laneY=air?WG.airNoteY:WG.groundNoteY;
+    const minionX=wgTimeX(n.hitTime,st);
+    const supernovaApproach=wgIsSupernovaAbility()&&n.holdDur<=0
+      &&minionX<=WG.hitX+WG.charH*1.35;
+    if(wgAbilityAuto&&(st>=n.hitTime||supernovaApproach)){
       n.state='perfect';
       commitHit(n,true);
-      wgHitFx(WG.hitX,laneY,true,air?C_AIR:C_GROUND);
       if(wgIsSupernovaAbility()){
-        WG.supernovaAttackT=WG_SUPERNOVA_ATTACK_DURATION;
-        WG.supernovaAttackX=WG.hitX+WG.charH*.48;
-        WG.supernovaAttackY=laneY;
-        spawnBurst(WG.supernovaAttackX,laneY,'#ff42e9',20);
-        rings.push({x:WG.supernovaAttackX,y:laneY,r:4,maxR:WG.charH*.38,life:.5,decay:.07,color:'#ff7aef',w:7,flash:true});
-        wgSfx('kick');
+        wgSupernovaStrike(minionX,laneY,air);
+      } else {
+        wgHitFx(WG.hitX,laneY,true,air?C_AIR:C_GROUND);
+        spawnDeadMinion(WG.hitX,laneY,air);
       }
-      spawnDeadMinion(WG.hitX,laneY,air);
       continue;
     }
     if(st-n.hitTime>WIN_GOOD+0.06){ n.state='miss'; scoreMiss(); }

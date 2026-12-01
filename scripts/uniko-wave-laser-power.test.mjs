@@ -24,6 +24,12 @@ const helpers = [
   extractFunction('wgSpikeHit', '\nfunction wgUpdateSpikeObstacle'),
   extractFunction('wgUpdateSpikeObstacle', '\n// Ação (keydown)'),
 ].join('\n');
+const bossHelpers = [
+  extractFunction('wgDamageBoss', '\n// ── FINISHER'),
+  extractFunction('wgFinisherEligibleAt', '\nfunction wgEnterFinisher'),
+  extractFunction('wgEnterFinisher', '\nfunction wgKick'),
+  extractFunction('wgBossDie', '\n// Laser do boss'),
+].join('\n');
 
 function createHarness() {
   const chart = [];
@@ -33,7 +39,19 @@ function createHarness() {
     phase: 'play',
     attack: null,
     bossDefeated: false,
+    bossMaxHp: 100,
+    bossHp: 100,
+    bossDmgPerfect: 5,
+    bossDmgGood: 3,
+    dmgNums: [],
+    charX: 100,
+    airTimer: 0,
+    waving: false,
+    waveT: 0,
     holds: { air: null, ground: null },
+    bolts: [],
+    resultScheduled: false,
+    finisherStart: 0,
     laserItem: null,
     laserAttack: null,
     nextLaserItemAt: 30,
@@ -47,20 +65,19 @@ function createHarness() {
     airNoteY: 40,
     groundNoteY: 80,
     deadMinions: [],
-    bossMaxHp: 100,
-    bossHp: 100,
     bossHitFx: 0,
     bossShake: 0,
     bossK: 1.7,
     bossX: 800,
     floorFeet: 500,
-    dmgNums: [],
     hurtT: 0,
   };
   let gameState = 'playing';
   let gameOverCalls = 0;
+  let time = 0;
   const globals = {
     WG,
+    WG_BOSS_DEATH: ['derrotado'],
     chart,
     rings,
     score,
@@ -68,6 +85,19 @@ function createHarness() {
     CW: 1000,
     CH: 600,
     WG_SPIKE_IMG: { naturalWidth: 100, naturalHeight: 70 },
+    WG_AIR_HOLD: 0.4,
+    songDuration: 120,
+    songTime: () => time,
+    wgDiff: () => ({ kicks: 30 }),
+    wgSay() {},
+    wgLine: () => 'vitória',
+    wgPick: values => values[0],
+    document: { getElementById: () => null },
+    addJudge() {},
+    spawnBurst() {},
+    setTimeout() {},
+    showResult() {},
+    audioIframeCmd() {},
     wgHoldSfxStop() {},
     wgSyncHoldSfx() {},
     wgSfx() {},
@@ -81,13 +111,21 @@ function createHarness() {
     updateLifeBar() {},
     updateHUD() {},
     gameOver() { gameOverCalls++; },
+    setTime: value => { time = value; },
   };
   const names = Object.keys(globals);
-  const factory = new Function(...names, `${constants}\n${helpers}
+  const factory = new Function(...names, `${constants}\n${helpers}\n${bossHelpers}
     return {
       updateLaser: (st, dt) => wgUpdateLaserPower(st, dt),
       updateSpikes: (st, dt, airborne) => wgUpdateSpikeObstacle(st, dt, airborne),
       resolveLaser: st => wgResolveLaserBlast(st),
+      airHoldDuration: () => wgAirHoldDuration(),
+      extendJump: airborne => wgExtendJumpNearSpike(airborne),
+      damageBoss: perfect => wgDamageBoss(perfect),
+      finisherEligibleAt: () => wgFinisherEligibleAt(),
+      enterFinisher: () => wgEnterFinisher(),
+      bossDie: () => wgBossDie(),
+      setTime: setTime,
       state: () => ({ WG, chart, rings, score }),
       setGameState: value => { gameState = value; },
     };
@@ -139,7 +177,7 @@ test('o disparo elimina minions da janela, causa 35% de dano e respeita a vida m
   state.WG.bossHp = 12;
   state.WG.laserAttack = { fired: false };
   harness.resolveLaser(17);
-  assert.equal(state.WG.bossHp, 10);
+  assert.equal(state.WG.bossHp, 12);
 });
 
 test('o laser continua acertando minions que entram na tela durante o feixe', () => {
@@ -196,4 +234,47 @@ test('a colisão dos espinhos exige sobreposição real e o salto evita o dano',
   harness.updateSpikes(10.2, 0.05);
   assert.equal(state.score.health, 80);
   assert.equal(state.WG.spikeObstacle, null);
+});
+
+test('o pulo ganha tempo no ar ao atravessar a área de um espinho', () => {
+  const harness = createHarness();
+  const state = harness.state();
+  state.WG.spikeObstacle = { x: state.WG.hitX + 100, width: 100, speed: 0, phase: 0 };
+
+  assert.equal(harness.airHoldDuration(), 0.85);
+  state.WG.airTimer = 0.2;
+  harness.extendJump(true);
+  assert.equal(state.WG.airTimer, 0.85);
+
+  state.WG.spikeObstacle.x = 2000;
+  state.WG.airTimer = 0.2;
+  harness.extendJump(true);
+  assert.equal(state.WG.airTimer, 0.2);
+});
+
+test('o boss não pode morrer por dano comum nem antes do fim da música', () => {
+  const harness = createHarness();
+  const state = harness.state();
+  for(let i=0;i<100;i++) harness.damageBoss(true);
+  assert.equal(state.WG.bossHp, 12);
+  assert.equal(state.WG.bossDefeated, false);
+
+  state.chart.push({ state: 'pending', hitTime: 30, holdDur: 2 });
+  harness.setTime(30);
+  assert.equal(harness.finisherEligibleAt(), 113.5);
+  harness.enterFinisher();
+  assert.equal(state.WG.phase, 'play');
+
+  harness.setTime(113.5);
+  harness.enterFinisher();
+  assert.equal(state.WG.phase, 'finisher');
+  harness.setTime(119.9);
+  harness.bossDie();
+  assert.equal(state.WG.bossDefeated, false);
+  assert.equal(state.WG.phase, 'finisher');
+
+  harness.setTime(120);
+  harness.bossDie();
+  assert.equal(state.WG.bossDefeated, true);
+  assert.equal(state.WG.phase, 'done');
 });

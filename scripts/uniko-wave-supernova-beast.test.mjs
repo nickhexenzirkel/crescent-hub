@@ -9,10 +9,18 @@ const start = source.indexOf('function updateMisses(){');
 const end = source.indexOf('\nfunction drawEffects', start);
 assert.ok(start >= 0 && end > start, 'Não foi possível localizar updateMisses().');
 const updateMisses = source.slice(start, end);
+const strikeStart = source.indexOf('function wgSupernovaStrike(');
+const strikeEnd = source.indexOf('\nfunction wgSupernovaTeleportPosition', strikeStart);
+assert.ok(strikeStart >= 0 && strikeEnd > strikeStart, 'Não foi possível localizar wgSupernovaStrike().');
+const supernovaStrike = source.slice(strikeStart, strikeEnd);
+const teleportStart = source.indexOf('function wgSupernovaTeleportPosition(');
+const teleportEnd = source.indexOf('\nfunction updateMisses', teleportStart);
+assert.ok(teleportStart >= 0 && teleportEnd > teleportStart, 'Não foi possível localizar wgSupernovaTeleportPosition().');
+const teleportPosition = source.slice(teleportStart, teleportEnd);
 
 function createHarness(isSupernova) {
   let time = 10.4;
-  const chart = [{ state: 'pending', hitTime: 10.1, lane: 0, holdDur: 0 }];
+  const chart = [{ state: 'pending', hitTime: 11, lane: 0, holdDur: 0 }];
   const WG = {
     phase: 'play',
     attack: null,
@@ -21,9 +29,11 @@ function createHarness(isSupernova) {
     abilityUntil: 20,
     abilityStartedAt: 10,
     hitX: 200,
+    charX: 160,
     charH: 120,
     airNoteY: 100,
     groundNoteY: 300,
+    feetY: 300,
     supernovaAttackT: 0,
     supernovaAttackX: 0,
     supernovaAttackY: 0,
@@ -43,6 +53,9 @@ function createHarness(isSupernova) {
     wgIsSupernovaAbility: () => isSupernova,
     wgIsAir: note => note.lane >= 2,
     commitHit: note => hits.push(note),
+    wgTimeX(noteTime, now) {
+      return WG.hitX + ((noteTime - now) / 1.7) * (1000 * 1.06 - WG.hitX);
+    },
     wgHitFx() {},
     spawnBurst() {},
     rings: [],
@@ -55,7 +68,8 @@ function createHarness(isSupernova) {
     getHarnessState: () => ({ WG, chart, hits, misses }),
   };
   const names = Object.keys(globals);
-  const factory = new Function(...names, `${updateMisses}
+  const factory = new Function(...names, `${supernovaStrike}
+    ${updateMisses}
     return {
       updateMisses,
       setTime: setHarnessTime,
@@ -65,7 +79,7 @@ function createHarness(isSupernova) {
   return factory(...names.map(name => globals[name]));
 }
 
-test('a Supernova protege os minions durante a transformação e os ataca depois', () => {
+test('a Supernova aguarda a transformação e teletransporta até o minion antes do tempo de acerto', () => {
   const harness = createHarness(true);
   const state = harness.state();
 
@@ -80,13 +94,15 @@ test('a Supernova protege os minions durante a transformação e os ataca depois
   assert.equal(state.chart[0].state, 'perfect');
   assert.equal(state.hits.length, 1);
   assert.equal(state.WG.supernovaAttackT, 0.46);
-  assert.equal(state.WG.supernovaAttackX, state.WG.hitX + state.WG.charH * 0.48);
+  const expectedMinionX=state.WG.hitX+((11-10.75)/1.7)*(1000*1.06-state.WG.hitX);
+  assert.equal(state.WG.supernovaAttackX, expectedMinionX);
   assert.equal(state.WG.supernovaAttackY, state.WG.groundNoteY);
 });
 
 test('as outras habilidades automáticas continuam sem atraso de transformação', () => {
   const harness = createHarness(false);
   const state = harness.state();
+  state.chart[0].hitTime=10.1;
 
   harness.setTime(10.11);
   harness.updateMisses();
@@ -94,6 +110,24 @@ test('as outras habilidades automáticas continuam sem atraso de transformação
   assert.equal(state.chart[0].state, 'perfect');
   assert.equal(state.hits.length, 1);
   assert.equal(state.WG.supernovaAttackT, 0);
+});
+
+test('a Supernova retorna à posição inicial após o teleporte e o golpe', () => {
+  const globals = {
+    WG_SUPERNOVA_ATTACK_DURATION: 0.46,
+    WG_SUPERNOVA_TELEPORT_DURATION: 0.06,
+    WG_SUPERNOVA_STRIKE_END: 0.27,
+  };
+  const names=Object.keys(globals);
+  const factory=new Function(...names,`${teleportPosition}\nreturn wgSupernovaTeleportPosition;`);
+  const position=factory(...names.map(name=>globals[name]));
+
+  assert.deepEqual(position(0,100,200,300,400),{x:100,feet:200});
+  assert.deepEqual(position(0.15,100,200,300,400),{x:300,feet:400});
+  const returning=position(0.36,100,200,300,400);
+  assert.ok(returning.x>100&&returning.x<300);
+  assert.ok(returning.feet>200&&returning.feet<400);
+  assert.deepEqual(position(0.46,100,200,300,400),{x:100,feet:200});
 });
 
 test('as duas artes de forma animal e golpe estão presentes no jogo', () => {
