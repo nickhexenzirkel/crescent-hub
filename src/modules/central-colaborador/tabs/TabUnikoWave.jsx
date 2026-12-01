@@ -37,6 +37,7 @@ const pushSave = async (player, data) => {
 const TabUnikoWave = ({ active = true }) => {
   const iframeRef = useRef(null);
   const saveTimer = useRef(null);
+  const songSuggestionPending = useRef(false);
   const [ready, setReady] = useState(false);
 
   // ── Hidratação: carrega o save da CONTA antes de montar o jogo ──────────
@@ -253,10 +254,50 @@ const TabUnikoWave = ({ active = true }) => {
     // Speed/Stop/Paint gravam na mesma tabela, cada um no seu balde.
     const addPlaytime = (sec) => addGamePlaytime('wave', sec, playerName());
 
+    const replyToGame = (ok, message) => {
+      iframeRef.current?.contentWindow?.postMessage({
+        type: 'UNIKO_WAVE_SONG_SUGGESTION_RESULT',
+        ok,
+        message,
+      }, window.location.origin);
+    };
+
+    const submitSongSuggestion = async (value) => {
+      const videoId = String(value || '').trim();
+      if (!/^[\w-]{11}$/.test(videoId)) {
+        replyToGame(false, 'O link enviado não parece ser um vídeo válido do YouTube.');
+        return;
+      }
+      if (songSuggestionPending.current) return;
+      songSuggestionPending.current = true;
+      try {
+        const { error } = await supabase.from('feedbacks').insert({
+          employee_name: playerName(),
+          category: 'Sugestão',
+          message: `Sugestão de música para o Uniko Wave:\nhttps://www.youtube.com/watch?v=${videoId}`,
+          anonymous: false,
+          read: false,
+          created_at: new Date().toISOString(),
+        });
+        if (error) throw error;
+        replyToGame(true, 'Sugestão recebida! Os DJs administradores vão analisá-la.');
+      } catch (error) {
+        console.error('[uniko-wave] não consegui registrar a sugestão de música:', error);
+        replyToGame(false, 'Não foi possível enviar agora. Tente novamente.');
+      } finally {
+        songSuggestionPending.current = false;
+      }
+    };
+
     const handler = (e) => {
       const type = e.data?.type;
       if (!type) return;
       const fromGame = e.source === iframeRef.current?.contentWindow;
+
+      if (fromGame && type === 'UNIKO_WAVE_SONG_SUGGESTION') {
+        void submitSongSuggestion(e.data.videoId);
+        return;
+      }
 
       // Save por conta: o jogo avisa quando algo muda → persiste no Supabase (debounce).
       if (fromGame && type === 'UNIKO_SAVE_SET') {

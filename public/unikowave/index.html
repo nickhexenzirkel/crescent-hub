@@ -339,6 +339,17 @@ html.gfx-low .go-btn.home-start{backdrop-filter:none;-webkit-backdrop-filter:non
 .url-in:focus{border-color:rgba(255,45,146,.6);box-shadow:0 0 24px rgba(255,45,146,.2);background:rgba(255,45,146,.06)}
 .url-in::placeholder{color:rgba(255,255,255,0.25)}
 .url-in option{background:#121027;color:#fff}
+.wave-suggestion{width:100%;padding:16px;border:1px solid rgba(127,240,255,.2);border-radius:14px;background:rgba(127,240,255,.045);text-align:left}
+.wave-suggestion-title{font-size:12px;font-weight:800;letter-spacing:1.2px;color:#7ff0ff}
+.wave-suggestion-copy{margin:6px 0 12px;font-size:12px;line-height:1.55;color:rgba(255,255,255,.58)}
+.wave-suggestion-row{display:flex;gap:8px;width:100%}
+.wave-suggestion-input{flex:1;min-width:0;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:9px;color:#fff;font-family:var(--font-ui);font-size:12px;padding:11px 12px;outline:none}
+.wave-suggestion-input:focus{border-color:rgba(127,240,255,.65)}
+.wave-suggestion-input::placeholder{color:rgba(255,255,255,.28)}
+.wave-suggestion-btn{border:1px solid rgba(127,240,255,.4);border-radius:9px;background:rgba(127,240,255,.12);color:#a6f5ff;font-family:var(--font-ui);font-size:10px;font-weight:800;letter-spacing:.5px;padding:0 12px;cursor:pointer}
+.wave-suggestion-btn:disabled{opacity:.55;cursor:wait}
+.wave-suggestion-status{min-height:16px;margin-top:8px;font-size:11px;line-height:1.45;color:#73e8a9}
+@media(max-width:480px){.wave-suggestion-row{flex-direction:column}.wave-suggestion-btn{min-height:38px}}
 .url-msg{width:100%;max-width:540px;text-align:center;font-size:12.5px;color:#ff5c5c;font-weight:700;letter-spacing:.2px;line-height:1.5;background:rgba(255,45,45,.08);border:1px solid rgba(255,45,45,.28);border-radius:10px;padding:10px 14px}
 
 .play-char-badge{
@@ -2260,6 +2271,17 @@ html.m-menu.m-land .cspot-ability{padding:8px 12px}
           <div class="play-char-star">★</div>
         </div>
         <button class="go-btn" onclick="startLoad()">▶ JOGAR</button>
+        <div class="wave-suggestion">
+          <div class="wave-suggestion-title">SUGESTÃO DE MÚSICA</div>
+          <div class="wave-suggestion-copy">Deixe aqui o link do vídeo do YouTube que você gostaria de ouvir no jogo. Nossos DJs administradores vão analisar a sugestão e poderão adicioná-la à biblioteca oficial.</div>
+          <div class="wave-suggestion-row">
+            <input id="waveSuggestionUrl" class="wave-suggestion-input" type="url" inputmode="url"
+              placeholder="https://youtu.be/..." aria-label="Link do vídeo do YouTube para sugerir"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();submitWaveSongSuggestion()}">
+            <button id="waveSuggestionBtn" class="wave-suggestion-btn" type="button" onclick="submitWaveSongSuggestion()">ENVIAR SUGESTÃO</button>
+          </div>
+          <div id="waveSuggestionStatus" class="wave-suggestion-status" role="status" aria-live="polite"></div>
+        </div>
       </div>
     </div>
 
@@ -6130,6 +6152,48 @@ function renderFixedWaveSongs(){
     select.appendChild(option);
   });
 }
+
+function getSuggestionVideoId(value){
+  try{
+    const raw=String(value||'').trim();
+    const url=new URL(/^https?:\/\//i.test(raw)?raw:`https://${raw}`);
+    const host=url.hostname.toLowerCase().replace(/^www\./,'');
+    if(!['youtube.com','m.youtube.com','music.youtube.com','youtu.be','youtube-nocookie.com'].includes(host)) return '';
+    const id=getYTId(url.href);
+    return /^[\w-]{11}$/.test(id||'')?id:'';
+  }catch(_){ return ''; }
+}
+
+function submitWaveSongSuggestion(){
+  const input=document.getElementById('waveSuggestionUrl');
+  const button=document.getElementById('waveSuggestionBtn');
+  const status=document.getElementById('waveSuggestionStatus');
+  const videoId=getSuggestionVideoId(input?.value);
+  if(!videoId){
+    if(status){ status.textContent='Cole um link válido de vídeo do YouTube.'; status.style.color='#ff9292'; }
+    return;
+  }
+  if(window.parent===window){
+    if(status){ status.textContent='Abra o Uniko Wave pelo Portal para enviar sua sugestão.'; status.style.color='#ff9292'; }
+    return;
+  }
+  if(button){ button.disabled=true; button.textContent='ENVIANDO...'; }
+  if(status){ status.textContent='Enviando para os DJs administradores...'; status.style.color='rgba(255,255,255,.58)'; }
+  window.parent.postMessage({type:'UNIKO_WAVE_SONG_SUGGESTION',videoId},window.location.origin);
+}
+
+window.addEventListener('message',event=>{
+  if(event.source!==window.parent||event.origin!==window.location.origin||event.data?.type!=='UNIKO_WAVE_SONG_SUGGESTION_RESULT') return;
+  const input=document.getElementById('waveSuggestionUrl');
+  const button=document.getElementById('waveSuggestionBtn');
+  const status=document.getElementById('waveSuggestionStatus');
+  if(button){ button.disabled=false; button.textContent='ENVIAR SUGESTÃO'; }
+  if(status){
+    status.textContent=event.data.message||'Não foi possível enviar a sugestão.';
+    status.style.color=event.data.ok?'#73e8a9':'#ff9292';
+  }
+  if(event.data.ok&&input) input.value='';
+});
 
 async function startLoad(){
   const msgEl=document.getElementById('urlMsg');
