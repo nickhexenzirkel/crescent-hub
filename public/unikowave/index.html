@@ -10278,7 +10278,7 @@ const WG = {
   finisherStart:0, finisherKicks:0, finisherNeed:30, lungeT:0, resultScheduled:false,
   kickX:0, kickY:0, kickAng:0, waving:false, waveT:0, waveShot:false, waveBeam:false,
   beltH:0, fireTop:0, firePalette:null, fireH:null, fireCols:0, fireRows:0, fireCell:9, judge:null, embers:[], fireRecolorAt:30,
-  laserItem:null, laserAttack:null, nextLaserItemAt:30,
+  laserItem:null, laserAttack:null, laserMissWindow:null, nextLaserItemAt:30,
   spikeObstacle:null, nextSpikeAt:10,
   // Habilidade especial por personagem (ver WG_ABILITY) — 1 uso por música, Espaço/botão ativa.
   abilityKind:null, abilityUntil:0, abilityReadyAt:0, abilityStartedAt:0,
@@ -10670,7 +10670,7 @@ function wgInit(){
   wgComputeLayout();
   WG.feetY=WG.floorFeet; WG.airTimer=0; WG.airAnimT=99; WG.atkTimer=0; WG.runPhase=0;
   WG.holds.air=null; WG.holds.ground=null; WG.touchKind=null; WG.deadMinions.length=0;
-  WG.laserItem=null; WG.laserAttack=null; WG.nextLaserItemAt=WG_LASER_INTERVAL;
+  WG.laserItem=null; WG.laserAttack=null; WG.laserMissWindow=null; WG.nextLaserItemAt=WG_LASER_INTERVAL;
   WG.spikeObstacle=null; WG.nextSpikeAt=WG_SPIKE_MIN_INTERVAL+Math.random()*WG_SPIKE_INTERVAL_RANGE;
   WG.bossDefeated=false; WG.bossDefeatT=0; WG.bossHitFx=0; WG.bossShake=0; WG.dmgNums.length=0;
   WG.phase='play'; WG.bossSay=null; WG.mizukiSay=null; WG.bolts.length=0; WG.hurtT=0;
@@ -10731,6 +10731,7 @@ function wgStartLaserAttack(st){
   }
   WG.laserItem=null;
   WG.laserAttack={t:0,fired:false,endSongTime:st+WG_LASER_TOTAL};
+  WG.laserMissWindow={from:Math.max(0,st-WIN_GOOD-0.06),until:WG.laserAttack.endSongTime};
   wgHoldSfxStop();
   wgSfx('charge');
   return true;
@@ -10739,7 +10740,7 @@ function wgStartLaserAttack(st){
 function wgResolveLaserBlast(st){
   const attack=WG.laserAttack;
   if(!attack) return;
-  let stoppedHold=false;
+  let stoppedHold=false, laserComboHits=0;
   for(const n of chart){
     if(n.state!=='pending'&&n.state!=='holding') continue;
     const headX=n.state==='holding'?WG.hitX:wgTimeX(n.hitTime,st);
@@ -10758,6 +10759,7 @@ function wgResolveLaserBlast(st){
       });
     }
     n.state='gone';
+    laserComboHits++;
     for(const kind of ['air','ground']){
       if(WG.holds[kind]&&WG.holds[kind].note===n){
         WG.holds[kind]=null;
@@ -10766,6 +10768,11 @@ function wgResolveLaserBlast(st){
     }
   }
   if(stoppedHold) wgSyncHoldSfx();
+  if(laserComboHits){
+    score.combo=(score.combo||0)+laserComboHits;
+    score.maxCombo=Math.max(score.maxCombo||0,score.combo);
+    updateHUD();
+  }
   if(attack.fired) return;
   attack.fired=true;
 
@@ -12607,6 +12614,12 @@ function updateMisses(){
   for(const n of chart){
     if(n.state!=='pending') continue;
     if(wgLaserAttack&&n.hitTime<=WG.laserAttack.endSongTime) continue;
+    const laserMissWindow=gameMode==='wargame'&&WG.laserMissWindow
+      &&n.hitTime>=WG.laserMissWindow.from&&n.hitTime<=WG.laserMissWindow.until;
+    if(laserMissWindow){
+      if(!WG.laserAttack&&st-n.hitTime>WIN_GOOD+0.06) n.state='gone';
+      continue;
+    }
     if(wgSpecial){ if(n.hitTime<=st+0.3) n.state='gone'; continue; }
     if(wgAbilityTransforming) continue;
     const air=wgIsAir(n), laneY=air?WG.airNoteY:WG.groundNoteY;
@@ -12624,6 +12637,10 @@ function updateMisses(){
       }
       continue;
     }
+    const transformingNote=gameMode==='wargame'&&WG.abilityKind==='auto'&&wgIsSupernovaAbility()
+      &&n.hitTime>=WG.abilityStartedAt-WIN_GOOD-0.06
+      &&n.hitTime<=WG.abilityStartedAt+WG_SUPERNOVA_TRANSFORM_DURATION;
+    if(transformingNote&&st-n.hitTime>WIN_GOOD+0.06){ n.state='gone'; continue; }
     if(st-n.hitTime>WIN_GOOD+0.06){ n.state='miss'; scoreMiss(); }
   }
   // No wargame o fim é controlado pelo FINISHER / morte do boss — não auto-encerra aqui.

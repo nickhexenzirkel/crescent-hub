@@ -25,6 +25,7 @@ function createHarness(isSupernova) {
     phase: 'play',
     attack: null,
     laserAttack: null,
+    laserMissWindow: null,
     abilityKind: 'auto',
     abilityUntil: 20,
     abilityStartedAt: 10,
@@ -97,6 +98,53 @@ test('a Supernova aguarda a transformação e teletransporta até o minion antes
   const expectedMinionX=state.WG.hitX+((11-10.75)/1.7)*(1000*1.06-state.WG.hitX);
   assert.equal(state.WG.supernovaAttackX, expectedMinionX);
   assert.equal(state.WG.supernovaAttackY, state.WG.groundNoteY);
+});
+
+test('notas que passam durante a transformação são resolvidas sem penalidade', () => {
+  const harness = createHarness(true);
+  const state = harness.state();
+  state.chart[0].hitTime=10.1;
+
+  harness.updateMisses();
+  assert.equal(state.chart[0].state, 'pending');
+  assert.equal(state.misses, 0);
+
+  harness.setTime(10.76);
+  harness.updateMisses();
+  assert.equal(state.chart[0].state, 'perfect');
+  assert.equal(state.hits.length, 1);
+  assert.equal(state.misses, 0);
+});
+
+test('notas que atravessam a janela do raio rosa não viram erro depois da animação', () => {
+  const harness = createHarness(false);
+  const state = harness.state();
+  state.chart[0].hitTime=10.1;
+  state.WG.laserMissWindow={from:10,until:13.05};
+  state.WG.laserAttack={endSongTime:13.05};
+  harness.setTime(10.4);
+
+  harness.updateMisses();
+  assert.equal(state.chart[0].state, 'pending');
+  assert.equal(state.misses, 0);
+
+  state.WG.laserAttack=null;
+  harness.setTime(13.2);
+  harness.updateMisses();
+  assert.equal(state.chart[0].state, 'gone');
+  assert.equal(state.misses, 0);
+});
+
+test('a transição continua protegida se uma fase de ataque interromper a ação automática', () => {
+  const harness = createHarness(true);
+  const state = harness.state();
+  state.chart[0].hitTime=10.1;
+  state.WG.attack={};
+
+  harness.updateMisses();
+
+  assert.equal(state.chart[0].state, 'gone');
+  assert.equal(state.misses, 0);
 });
 
 test('as outras habilidades automáticas continuam sem atraso de transformação', () => {

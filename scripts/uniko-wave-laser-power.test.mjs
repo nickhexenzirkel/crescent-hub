@@ -34,7 +34,7 @@ const bossHelpers = [
 function createHarness() {
   const chart = [];
   const rings = [];
-  const score = { health: 100 };
+  const score = { health: 100, combo: 0, maxCombo: 0 };
   const WG = {
     phase: 'play',
     attack: null,
@@ -54,6 +54,7 @@ function createHarness() {
     finisherStart: 0,
     laserItem: null,
     laserAttack: null,
+    laserMissWindow: null,
     nextLaserItemAt: 30,
     spikeObstacle: null,
     nextSpikeAt: 10,
@@ -86,6 +87,7 @@ function createHarness() {
     CH: 600,
     WG_SPIKE_IMG: { naturalWidth: 100, naturalHeight: 70 },
     WG_AIR_HOLD: 0.4,
+    WIN_GOOD: 0.08,
     songDuration: 120,
     songTime: () => time,
     wgDiff: () => ({ kicks: 30 }),
@@ -118,6 +120,7 @@ function createHarness() {
     return {
       updateLaser: (st, dt) => wgUpdateLaserPower(st, dt),
       updateSpikes: (st, dt, airborne) => wgUpdateSpikeObstacle(st, dt, airborne),
+      startLaser: st => wgStartLaserAttack(st),
       resolveLaser: st => wgResolveLaserBlast(st),
       airHoldDuration: () => wgAirHoldDuration(),
       extendJump: airborne => wgExtendJumpNearSpike(airborne),
@@ -156,6 +159,14 @@ test('o medalhão surge a cada 30 segundos, aparece antes de se mover e dispara 
   assert.equal(harness.state().WG.laserItem, null);
 });
 
+test('o início do laser registra a janela de notas protegidas', () => {
+  const harness = createHarness();
+  const state = harness.state();
+
+  assert.equal(harness.startLaser(10), true);
+  assert.deepEqual(state.WG.laserMissWindow, { from: 9.86, until: 13.05 });
+});
+
 test('o disparo elimina minions da janela, causa 35% de dano e respeita a vida mínima do boss', () => {
   const harness = createHarness();
   const state = harness.state();
@@ -171,8 +182,13 @@ test('o disparo elimina minions da janela, causa 35% de dano e respeita a vida m
   assert.equal(state.chart[1].state, 'pending');
   assert.equal(state.chart[2].state, 'gone');
   assert.equal(state.WG.deadMinions.length, 2);
+  assert.equal(state.score.combo, 2);
+  assert.equal(state.score.maxCombo, 2);
   assert.equal(state.WG.bossHp, 65);
   assert.equal(state.WG.dmgNums[0].val, '-35%');
+
+  harness.resolveLaser(17);
+  assert.equal(state.score.combo, 2);
 
   state.WG.bossHp = 12;
   state.WG.laserAttack = { fired: false };
@@ -190,6 +206,7 @@ test('o laser continua acertando minions que entram na tela durante o feixe', ()
 
   assert.equal(state.chart[0].state, 'gone');
   assert.equal(state.WG.deadMinions.length, 1);
+  assert.equal(state.score.combo, 1);
   assert.equal(state.WG.bossHp, 100);
 });
 
