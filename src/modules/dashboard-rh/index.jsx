@@ -21,6 +21,7 @@ import VisitanteConfigTab from './VisitanteConfigTab';
 import CorreiosTab from './CorreiosTab';
 import OficinaWaveSkinsTab from './OficinaWaveSkinsTab';
 import OficinaWaveLiraTab from './OficinaWaveLiraTab';
+import OficinaWaveSongsTab from './OficinaWaveSongsTab';
 import { useContrachequeModo, saveContrachequeModo } from '../../shared/contrachequeModo';
 import ContrachequeGeradoUniko from './ContrachequeGeradoUniko';
 import {
@@ -1269,7 +1270,7 @@ const DashboardRH = ({onBack, adminName='Administrador', role='admin', initialTa
   // Guerra Estelar. Campo vazio = o jogo mantém a arte original, então dá pra
   // trocar só a esteira sem refazer minions e boss.
   // Ver supabase_uniko_wave_cenarios.sql.
-  const [owSub, setOwSub] = useState('personagens'); // personagens | cenarios
+  const [owSub, setOwSub] = useState('personagens'); // personagens | cenarios | skins | lira | musicas
   const SC_SLOTS = [
     { k:'belt_url',            label:'Esteira (chão)' },
     { k:'minion_url',          label:'Minion terrestre' },
@@ -3792,6 +3793,8 @@ const DashboardRH = ({onBack, adminName='Administrador', role='admin', initialTa
                 <div style={{fontSize:12.5,color:T.textS,lineHeight:1.5}}>
                   {owSub==='cenarios'
                     ? <>Monte <b>mapas e texturas</b> pro jogo: cenário de fundo (imagem ou vídeo) no Teclado Estelar e na Guerra Estelar, mais a esteira, os minions, o minion grande e o boss. Campo que você deixar vazio mantém a arte original. Cada mapa publicado vira uma opção no seletor <b>“Mapa”</b> da tela de preview — quem joga escolhe qual usar.</>
+                    : owSub==='musicas'
+                    ? <>Cadastre músicas fixas para o <b>Teclado Estelar</b> com um MP3 e, se quiser, o link do clipe. O jogo usa o MP3 para tocar e gerar o ritmo; o YouTube fica apenas como imagem de fundo.</>
                     : owSub==='lira'
                     ? <>Adicione <b>músicas novas à Lira Estelar</b> colando a <b>tablatura</b> em texto (mesmo formato da Columbina Lullaby, NodKrai e I Loved You). Cada letra é uma tecla da lira, letras coladas são acorde e traços são pausas. A música aparece na biblioteca da Lira Estelar pra todo mundo, sem deploy.</>
                     : owSub==='skins'
@@ -3802,7 +3805,7 @@ const DashboardRH = ({onBack, adminName='Administrador', role='admin', initialTa
 
               {/* Sub-abas */}
               <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-                {[{k:'personagens',label:'🎭 Personagens'},{k:'cenarios',label:'🗺️ Mapas & Texturas'},{k:'skins',label:'🎨 Skins'},{k:'lira',label:'🎵 Lira Estelar'}].map(t=>{
+                {[{k:'personagens',label:'🎭 Personagens'},{k:'cenarios',label:'🗺️ Mapas & Texturas'},{k:'skins',label:'🎨 Skins'},{k:'lira',label:'🎵 Lira Estelar'},{k:'musicas',label:'🎧 Músicas do Jogo'}].map(t=>{
                   const on = owSub===t.k;
                   return (
                     <button key={t.k} onClick={()=>setOwSub(t.k)} style={{padding:'9px 18px',borderRadius:10,cursor:'pointer',fontFamily:'var(--font-body)',fontSize:13.5,fontWeight:on?700:600,
@@ -4056,6 +4059,7 @@ const DashboardRH = ({onBack, adminName='Administrador', role='admin', initialTa
 
               {owSub==='skins' && <OficinaWaveSkinsTab cardBg={cardBg} adminName={adminName} owLista={owLista}/>}
               {owSub==='lira' && <OficinaWaveLiraTab cardBg={cardBg} adminName={adminName}/>}
+              {owSub==='musicas' && <OficinaWaveSongsTab cardBg={cardBg} adminName={adminName}/>}
             </div>
           )}
 

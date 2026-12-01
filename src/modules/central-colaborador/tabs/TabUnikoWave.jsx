@@ -95,6 +95,23 @@ const TabUnikoWave = ({ active = true }) => {
         localStorage.setItem('dw_lira_songs', JSON.stringify(mapped));
       } catch { localStorage.setItem('dw_lira_songs', '[]'); }
 
+      // Biblioteca fixa do Teclado Estelar: MP3 é usado no áudio e na extração
+      // do ritmo; o ID do YouTube serve apenas para exibir o clipe no fundo.
+      try {
+        const { data: songs, error } = await supabase
+          .from('uniko_wave_fixed_songs').select('*').eq('active', true)
+          .order('sort', { ascending: true }).order('created_at', { ascending: true });
+        if (error) throw error;
+        const mapped = (songs || []).map(s => ({
+          id: s.id, name: s.nome || '', audioUrl: s.audio_url || '',
+          clipVideoId: s.clip_video_id || null, duration: Number(s.duration) || 0,
+        })).filter(s => s.id && s.name && s.audioUrl);
+        localStorage.setItem('dw_wave_fixed_songs', JSON.stringify(mapped));
+      } catch (error) {
+        console.error('[uniko-wave] não consegui carregar as músicas fixas:', error);
+        localStorage.setItem('dw_wave_fixed_songs', '[]');
+      }
+
       // Interruptores da Lira Estelar (modos/dificuldades/músicas ligados ou
       // desligados pelo RH). Ver supabase_uniko_wave_lira.sql.
       try {

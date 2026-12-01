@@ -338,6 +338,7 @@ html.gfx-low .go-btn.home-start{backdrop-filter:none;-webkit-backdrop-filter:non
 .url-in{width:100%;background:rgba(255,255,255,0.07);border:1.5px solid rgba(255,255,255,0.14);border-radius:12px;color:#fff;font-family:var(--font-ui);font-size:11px;padding:14px 18px;outline:none;transition:border-color .2s,box-shadow .2s,background .2s;-webkit-user-select:text;user-select:text;letter-spacing:1px}
 .url-in:focus{border-color:rgba(255,45,146,.6);box-shadow:0 0 24px rgba(255,45,146,.2);background:rgba(255,45,146,.06)}
 .url-in::placeholder{color:rgba(255,255,255,0.25)}
+.url-in option{background:#121027;color:#fff}
 .url-msg{width:100%;max-width:540px;text-align:center;font-size:12.5px;color:#ff5c5c;font-weight:700;letter-spacing:.2px;line-height:1.5;background:rgba(255,45,45,.08);border:1px solid rgba(255,45,45,.28);border-radius:10px;padding:10px 14px}
 
 .play-char-badge{
@@ -1855,8 +1856,8 @@ html.m-menu.m-land .cspot-ability{padding:8px 12px}
         <div class="intro-logo">UNIKO<br>WAVE</div>
         <div class="intro-tag">✦ &nbsp; SINTA O RITMO &nbsp; ✦</div>
         <div class="intro-body">
-          O jogo de ritmo que transforma qualquer música<br>
-          do YouTube em uma experiência interativa.<br><br>
+          O jogo de ritmo com músicas da biblioteca oficial<br>
+          em uma experiência interativa.<br><br>
           Siga o beat, acerte as notas e conquiste todas as dificuldades.
         </div>
         <div style="font-size:10px;color:rgba(255,255,255,.22);letter-spacing:2px;font-family:var(--font-pixel)">USE AS SETAS PARA NAVEGAR →</div>
@@ -1888,8 +1889,8 @@ html.m-menu.m-land .cspot-ability{padding:8px 12px}
           <div class="intro-feat">
             <span class="intro-feat-icon">🎵</span>
             <div class="intro-feat-text">
-              <strong>Qualquer música do YouTube</strong>
-              Cole o link e jogue em segundos com beat detection automático
+              <strong>Músicas oficiais do RH</strong>
+              O ritmo vem do MP3; o clipe do YouTube é apenas visual
             </div>
           </div>
           <div class="intro-feat">
@@ -1924,7 +1925,7 @@ html.m-menu.m-land .cspot-ability{padding:8px 12px}
             <span class="intro-feat-icon">🌊</span>
             <div class="intro-feat-text">
               <strong>GW — Ondas</strong>
-              Ganhe GW jogando qualquer música. Quanto mais difícil e maior o combo, mais você recebe
+              Ganhe GW jogando músicas oficiais. Quanto mais difícil e maior o combo, mais você recebe
             </div>
           </div>
           <div class="intro-feat">
@@ -1959,8 +1960,8 @@ html.m-menu.m-land .cspot-ability{padding:8px 12px}
           Para a melhor experiência, jogue em tela cheia
         </div>
         <div class="intro-body">
-          Cole o link de qualquer música do YouTube,<br>
-          escolha a dificuldade e sinta o ritmo.
+          Escolha uma música oficial da biblioteca,<br>
+          selecione a dificuldade e sinta o ritmo.
         </div>
         <div class="intro-btns">
           <button class="intro-btn-enter" onclick="dismissIntro(false)">ENTRAR</button>
@@ -2218,8 +2219,8 @@ html.m-menu.m-land .cspot-ability{padding:8px 12px}
             <path d="M18 35V11l18-4v22" fill="none" stroke="url(#pcGrad1)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
             <circle cx="13" cy="35" r="5.5" fill="url(#pcGrad1)"/><circle cx="31" cy="29" r="5.5" fill="url(#pcGrad1)"/>
             <circle cx="38" cy="38" r="8" fill="#0d0620" stroke="#4AA6FF" stroke-width="2.4"/><path d="M38 34v8M34 38h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></div>
-          <div class="play-choice-title">ADICIONAR MÚSICA NOVA</div>
-          <div class="play-choice-sub">Cole o link de qualquer música do YouTube e jogue na hora</div>
+          <div class="play-choice-title">MÚSICAS OFICIAIS</div>
+          <div class="play-choice-sub">Escolha uma música cadastrada pelo Dashboard RH</div>
         </div>
         <div class="play-choice-card" onclick="showMenuPanel('panelLib',document.getElementById('mnBtn2'))">
           <div class="play-choice-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="pcGrad2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4AA6FF"/><stop offset="1" stop-color="#8b5cff"/></linearGradient></defs>
@@ -2245,9 +2246,11 @@ html.m-menu.m-land .cspot-ability{padding:8px 12px}
       <div class="play-icon">▶</div>
       <div class="play-title-top">PRONTO PARA</div>
       <div class="play-title-bot">JOGAR?</div>
-      <div class="play-hint">Escolha uma música e mostre suas habilidades no ritmo!</div>
+      <div class="play-hint">O ritmo e o áudio vêm do MP3 oficial. Clipe do YouTube é apenas visual.</div>
       <div class="play-url-row">
-        <input class="url-in" id="urlIn" type="url" placeholder="Cole o link do YouTube aqui..." autocomplete="off">
+        <select class="url-in" id="waveSongSelect" aria-label="Escolha uma música">
+          <option value="">Carregando músicas oficiais…</option>
+        </select>
         <div id="urlMsg" class="url-msg" style="display:none"></div>
         <div class="play-char-badge" onclick="showMenuPanel('panelChar',document.getElementById('mnBtn4'))">
           <div class="play-char-info">
@@ -2400,7 +2403,7 @@ html.m-menu.m-land .cspot-ability{padding:8px 12px}
         <select class="lib-fsel" id="libFCat" onchange="setLibFilter('cat',this.value)" title="Categoria">
           <option value="todas">📚 Todas</option>
           <option value="recentes">🕒 Recentes</option>
-          <option value="inicial">🎮 Iniciais</option>
+          <option value="oficina">🎧 Músicas oficiais</option>
           <option value="sua">★ Suas</option>
         </select>
         <select class="lib-fsel" id="libFDiff" onchange="setLibFilter('diff',this.value)" title="Dificuldade">
@@ -2746,7 +2749,7 @@ html.is-mobile .tz:active{background:linear-gradient(to top,rgba(255,255,255,.22
       </div>
       <div class="prev-info">
         <div class="prev-title" id="prevTitle">Carregando...</div>
-        <div class="prev-artist" id="prevArtist">YouTube</div>
+        <div class="prev-artist" id="prevArtist">Música oficial</div>
         <div class="prev-dur" id="prevDur">--:--</div>
       </div>
     </div>
@@ -3297,9 +3300,8 @@ function closeSettings(){
 // Chave nova (v2): quem já tinha 'video' salvo de antes das correções de buffer
 // volta a começar em "Sem Clipe" (o padrão seguro) — ainda pode escolher "Com
 // Clipe" de novo manualmente, só não fica preso numa escolha antiga arriscada.
-// Modo "Com Clipe" (vídeo do YouTube no fundo) REMOVIDO — travava muito. bgMode
-// fica travado em 'effects'; todos os branches `bgMode==='video'` viram código
-// morto (nunca executam) e o seletor de fundo some da prévia.
+// Efeitos são o padrão. Músicas oficiais podem usar o clipe do YouTube como
+// fundo mudo no Teclado Estelar; áudio e relógio continuam vindo do MP3.
 let bgMode = 'effects';
 
 // ─── MODO DE JOGO (clássico = Teclado Estelar / wargame = Guerra Estelar) ───
@@ -3769,6 +3771,11 @@ function renderCustomWgCards(){
 function selectMode(m){
   gameMode = m;
   localStorage.setItem('dw_gamemode', m);
+  if(pendingFixedSong){
+    bgMode=m==='classic'&&!!lastVideoUrl?'video':'effects';
+    localStorage.setItem('dw_bgmode_v2',bgMode);
+    updateBgPickerUI();
+  }
   const c=document.getElementById('modeBtnClassic'), w=document.getElementById('modeBtnWar');
   if(c) c.classList.toggle('sel', m==='classic');
   if(w) w.classList.toggle('sel', m==='wargame');
@@ -4185,6 +4192,7 @@ let _vbSynced=false;
 const _VB_SLEW=0.06;     // fração corrigida por frame (~0.25s de constante de tempo)
 const _VB_SNAP_MS=150;   // gap acima do qual travamos de imediato em vez de seguir
 function _syncClockToVideo(p){
+  if(audioBuffer) return; // MP3 é o relógio da partida; clipe é apenas visual.
   p=p||_vbAudioPlayer||_vbPlayer; // o relógio de verdade vem do player de áudio
   if(!p||!p.getCurrentTime) return;
   if(gameState!=='playing'&&gameState!=='countdown') return;
@@ -4195,11 +4203,7 @@ function _syncClockToVideo(p){
   }
   let ct=0; try{ ct=p.getCurrentTime()||0; }catch(_){ return; }
   if(ct<=0) return;
-  // Rede de segurança pra duração: se a duração REAL do vídeo for maior que a
-  // estimada (ex.: getYTDuration falhou e caímos em 240s), estende songDuration pro
-  // valor real — senão a Guerra Estelar dispara o finisher cedo demais e "mata o
-  // boss" no meio da música. Só CRESCE (nunca encurta, pra não cortar o chart) e só
-  // sem áudio baixado (com audioBuffer o songDuration já é exato).
+  // Rede de segurança para fontes legadas sem buffer: só CRESCE, nunca encurta.
   if(!audioBuffer && bgMode==='video' && p.getDuration){
     let vd=0; try{ vd=p.getDuration()||0; }catch(_){}
     if(vd>10 && vd>songDuration+3) songDuration=vd;
@@ -4353,7 +4357,7 @@ function _startVideoBgLocal(videoId, url, muted){
 // som + relógio), sem nenhum embed do YouTube na partida. Só cai pro esquema
 // antigo (2 players do YouTube: visível mudo + áudio/relógio escondido) se o
 // download ainda não tiver terminado ou tiver falhado — sem atrasar nada.
-async function _beginVideoBg(videoId, muted, skipLocalCheck){
+async function _beginVideoBg(videoId, muted, skipLocalCheck, decorationOnly){
   if(bgMode!=='video'||!videoId) return;
   _applyVideoModeGfxOverride(); // vídeo por cima do canvas pesa — baixa brilho/DPR enquanto durar
   const wrap=document.getElementById('videoBgWrap');
@@ -4367,8 +4371,10 @@ async function _beginVideoBg(videoId, muted, skipLocalCheck){
   // do YouTube (_startVideoClockPlayer), sem esperar o vídeo local do servidor.
   if(skipLocalCheck){
     _startVideoBgYouTube(videoId);
-    _startVideoClockPlayer(videoId, muted);
-    _releaseVideoIfGoAlreadyPassed();
+    if(!decorationOnly){
+      _startVideoClockPlayer(videoId, muted);
+      _releaseVideoIfGoAlreadyPassed();
+    }
     return;
   }
 
@@ -5049,6 +5055,8 @@ function updateHitSoundBase(ab){}
 
 let gameState='menu';
 let chart=[],lastYtUrl='',lastVideoUrl='';
+const FIXED_WAVE_SONGS=(()=>{try{const rows=JSON.parse(localStorage.getItem('dw_wave_fixed_songs')||'[]');return Array.isArray(rows)?rows.filter(s=>s&&s.id&&s.name&&s.audioUrl):[];}catch(_){return[];}})();
+let pendingFixedSong=null,pendingWaveBeats=[];
 const score={v:0,combo:0,maxCombo:0,perfect:0,good:0,miss:0,health:100};
 let gameOverByDeath=false; // true quando a partida acaba por vida zerada
 
@@ -5671,17 +5679,7 @@ function renderRankList(){
 function renderRankUI(){ renderRankTabs(); renderRankList(); }
 
 // Músicas INICIAIS — sempre na biblioteca de todos os jogadores ("Jogue pela primeira vez!").
-const STARTER_SONGS = [
-  { vid:'vBynw9Isr28', title:'Abracadabra (Lady Gaga)' },
-  { vid:'elNce4ixLmE', title:'Hootie Frutti (KATSEYE)' },
-  { vid:'WvVSIjl1uEY', title:'Desmitificar (Marina Sena)' },
-  { vid:'Ps3VhxIxRhg', title:'Charme (Liniker)' },
-  { vid:'ko70cExuzZM', title:'The Fate of Ophelia (Taylor Swift)' },
-  { vid:'UTmEnD3eGOY', title:'Voz do Brasil (Urias, Major RD)' },
-  { vid:'-FyBKG6c-R8', title:'Body Type (Pabllo Vittar, Urias)' },
-  { vid:'wIft-t-MQuE', title:'…Ready For It? (Taylor Swift)' },
-  { vid:'3tmd-ClpJxA', title:'Look What You Made Me Do (Taylor Swift)' },
-];
+const STARTER_SONGS = [];
 // Filtros da biblioteca (categoria, dificuldade, modo, estrelas mín., pontuação mín.)
 let libFilters = { cat:'todas', diff:'todas', mode:'todos', stars:0, score:0 };
 function setLibFilter(key, val){
@@ -5701,9 +5699,13 @@ function renderLibraryPanel(){
   const mkFixed=(s)=>({ ytUrl:`https://www.youtube.com/watch?v=${s.vid}`, title:s.title, diff:'normal', dur:0,
     thumbUrl:`https://img.youtube.com/vi/${s.vid}/hqdefault.jpg`, starter:true });
   const starters=STARTER_SONGS.map(mkFixed);
-  _libCache=[...starters, ...saved];   // índice usado pelo libReplay
+  const official=FIXED_WAVE_SONGS.map(s=>({
+    fixedSongId:s.id, title:s.name, diff:'normal', mode:'classic', dur:s.duration,
+    thumbUrl:/^[\w-]{11}$/.test(s.clipVideoId||'')?`https://img.youtube.com/vi/${s.clipVideoId}/hqdefault.jpg`:'',
+  }));
+  _libCache=[...starters, ...saved, ...official];   // índice usado pelo libReplay
 
-  if(libCount) libCount.textContent=saved.length===1?'1 música salva':`${saved.length} músicas salvas`;
+  if(libCount) libCount.textContent=`${official.length} oficiais · ${saved.length} salvas`;
   if(libEmpty) libEmpty.style.display='none';
   libGrid.innerHTML='';
 
@@ -5711,6 +5713,7 @@ function renderLibraryPanel(){
   const all=[];
   starters.forEach((s,i)=>all.push({...s, category:'inicial', _idx:i}));
   saved.forEach((s,i)=>all.push({...s, category:'sua', _idx:starters.length+i}));
+  official.forEach((s,i)=>all.push({...s, category:'oficina', _idx:starters.length+saved.length+i}));
 
   const F=libFilters;
   const pass=(s)=>{
@@ -5728,7 +5731,7 @@ function renderLibraryPanel(){
   const libContinue=document.getElementById('libContinue');
   if(libContinue){
     const last=saved[0];
-    if(!last){ libContinue.style.display='none'; libContinue.innerHTML=''; }
+    if(!last||!last.fixedSongId){ libContinue.style.display='none'; libContinue.innerHTML=''; }
     else {
       const lastIdx=starters.length; // saved[0] → _idx no _libCache (ver linha acima)
       let artist='',songName=last.title||'Sem título';
@@ -5780,7 +5783,9 @@ function renderLibraryPanel(){
       const gc=s.gradeCol||'#00f0ff';
       const starsHtml=Array.from({length:5},(_,k)=>{const lit=k<(s.stars||0);return lit?`<span style="color:var(--Y);filter:drop-shadow(0 0 4px var(--Y))">★</span>`:'<span class="wlib-star-dim">★</span>';}).join('');
       const modeTag = s.mode==='wargame' ? '<span style="color:#ff5a6e">⚔ Guerra</span>' : (s.mode==='classic' ? '<span style="color:#00f0ff">🎹 Clássico</span>' : '');
-      body=`<div class="wlib-body"><div class="wlib-song">${esc(s.title)}</div><div class="wlib-meta"><div class="wlib-grade" style="color:${gc};text-shadow:0 0 12px ${gc}77">${s.grade||'?'}</div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px"><div class="wlib-score">${(s.score||0).toLocaleString()}</div><div class="wlib-stars">${starsHtml}</div></div></div><div class="wlib-foot"><div class="wlib-diff" style="color:${_LIB_DIFF_COLORS[s.diff]||'#00f0ff'}">${_LIB_DIFF_LABELS[s.diff]||s.diff||''}</div><div>${modeTag}</div></div><button class="wlib-play-btn" data-idx="${s._idx}">▶ JOGAR NOVAMENTE</button></div>`;
+      body=`<div class="wlib-body"><div class="wlib-song">${esc(s.title)}</div><div class="wlib-meta"><div class="wlib-grade" style="color:${gc};text-shadow:0 0 12px ${gc}77">${s.grade||'?'}</div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px"><div class="wlib-score">${(s.score||0).toLocaleString()}</div><div class="wlib-stars">${starsHtml}</div></div></div><div class="wlib-foot"><div class="wlib-diff" style="color:${_LIB_DIFF_COLORS[s.diff]||'#00f0ff'}">${_LIB_DIFF_LABELS[s.diff]||s.diff||''}</div><div>${modeTag}</div></div><button class="wlib-play-btn" data-idx="${s._idx}" ${s.fixedSongId?'':'disabled'}>${s.fixedSongId?'▶ JOGAR NOVAMENTE':'REGISTRO ANTIGO · SEM MP3'}</button></div>`;
+    } else if(s.category==='oficina'){
+      body=`<div class="wlib-body"><div class="wlib-song">${esc(s.title)}</div><div class="wlib-diff" style="color:#00f0ff">Música oficial · MP3</div><button class="wlib-play-btn" data-idx="${s._idx}">▶ JOGAR</button></div>`;
     } else {
       body=`<div class="wlib-body"><div class="wlib-song">${esc(s.title)}</div><div class="wlib-diff" style="color:#00f0ff">Música inicial</div><button class="wlib-play-btn" data-idx="${s._idx}">▶ JOGAR</button></div>`;
     }
@@ -5803,11 +5808,11 @@ function renderLibraryPanel(){
   const suas=()=>ofCat('sua').sort((a,b)=>(b.playedAt||0)-(a.playedAt||0));
 
   if(F.cat==='recentes')      section('🕒 Tocadas recentemente', recents());
-  else if(F.cat==='inicial')  section('🎮 Músicas iniciais', ofCat('inicial'));
+  else if(F.cat==='oficina')  section('🎧 Músicas oficiais', ofCat('oficina'));
   else if(F.cat==='sua')      section('★ Suas músicas', suas());
   else { // todas — 3 linhas compactas com scroll horizontal, sem empilhar tudo verticalmente
+    rowSection('🎧 Músicas oficiais', ofCat('oficina'));
     rowSection('🕒 Tocadas recentemente', recents());
-    rowSection('🎮 Músicas iniciais', ofCat('inicial'));
     rowSection('★ Suas músicas', suas());
   }
 
@@ -6014,58 +6019,6 @@ function fmtDur(s){const m=Math.floor(s/60);return `${m}:${String(Math.floor(s%6
 
 // Limite de duração pra jogar uma música (10 minutos).
 const MAX_SONG_SECONDS=600;
-// Descobre a duração REAL do vídeo antes de deixar jogar — a oEmbed do YouTube não
-// traz duração, então usamos um player oculto e temporário da IFrame API (mesma API
-// já usada pelo vídeo de fundo) só pra ler getDuration() e descartar em seguida.
-// Em qualquer falha/demora resolve com 0 (não bloqueia — só o limite é reforçado).
-function getYTDuration(vid){
-  return new Promise((resolve)=>{
-    let done=false;
-    const host=document.createElement('div');
-    host.id='ytDurProbe_'+Math.random().toString(36).slice(2);
-    host.style.cssText='position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;';
-    document.body.appendChild(host);
-    let probePlayer=null;
-    const finish=(d)=>{
-      if(done) return; done=true;
-      try{ probePlayer&&probePlayer.destroy(); }catch(_){}
-      try{ host.remove(); }catch(_){}
-      resolve(d||0);
-    };
-    const build=()=>{
-      try{
-        probePlayer=new YT.Player(host.id,{
-          videoId:vid,
-          playerVars:{autoplay:0,controls:0},
-          events:{
-            onReady:(e)=>{ try{ finish(e.target.getDuration()||0); }catch(_){ finish(0); } },
-            onError:()=>finish(0),
-          },
-        });
-      }catch(_){ finish(0); }
-    };
-    if(_ytApiReady && window.YT && window.YT.Player){ build(); }
-    else{
-      let waited=0;
-      const iv=setInterval(()=>{
-        if(_ytApiReady && window.YT && window.YT.Player){ clearInterval(iv); build(); }
-        else if((waited+=120)>=8000){ clearInterval(iv); finish(0); }
-      },120);
-    }
-    setTimeout(()=>finish(0),9000); // segurança: nunca trava o botão Jogar
-  });
-}
-// Mostra a mensagem de música longa demais perto do campo de link (painel Jogar).
-function showTooLongMsg(){
-  const msgEl=document.getElementById('urlMsg');
-  if(msgEl){
-    msgEl.textContent='Ei, você não pode colocar uma música de mais de 10 minutos, tente colocar um tempo menor!';
-    msgEl.style.display='block';
-  }
-  const inp=document.getElementById('urlIn');
-  if(inp){ inp.style.outline='2px solid #ff4444'; setTimeout(()=>{inp.style.outline='';},2500); }
-}
-
 let pendingAudioBuffer=null,pendingTitle='',pendingDuration=0;
 
 /* ─── Autorização YouTube via Catbot ─── */
@@ -6159,54 +6112,109 @@ function showCookieHelp(){
 }
 
 
-async function startLoad(){
-  const url=(document.getElementById('urlIn').value||'').trim();
-  const msgEl=document.getElementById('urlMsg');
-  if(msgEl){ msgEl.style.display='none'; }
-  if(!url){document.getElementById('urlIn').focus();return;}
-  const vid=getYTId(url);
-  if(!vid){
-    const inp=document.getElementById('urlIn');
-    inp.style.outline='2px solid #ff4444';
-    setTimeout(()=>inp.style.outline='',2000);
+function renderFixedWaveSongs(){
+  const select=document.getElementById('waveSongSelect');
+  if(!select) return;
+  select.innerHTML='';
+  if(!FIXED_WAVE_SONGS.length){
+    const option=document.createElement('option');
+    option.value=''; option.textContent='Nenhuma música oficial publicada';
+    select.appendChild(option);
     return;
   }
+  FIXED_WAVE_SONGS.forEach((song,index)=>{
+    const option=document.createElement('option');
+    option.value=song.id;
+    option.textContent=song.name;
+    if(index===0) option.selected=true;
+    select.appendChild(option);
+  });
+}
 
-  // Bloqueia músicas com mais de 10 minutos ANTES de gastar tempo carregando/analisando.
+async function startLoad(){
+  const msgEl=document.getElementById('urlMsg');
+  if(msgEl){ msgEl.style.display='none'; msgEl.textContent=''; }
+  const id=document.getElementById('waveSongSelect')?.value;
+  const song=FIXED_WAVE_SONGS.find(s=>s.id===id);
+  if(!song){
+    if(msgEl){ msgEl.textContent='Nenhuma música oficial está disponível no momento. Peça ao RH para publicar uma.'; msgEl.style.display='block'; }
+    return;
+  }
   const goBtn=document.querySelector('#panelPlay .go-btn');
-  if(goBtn){ goBtn.disabled=true; goBtn.textContent='VERIFICANDO...'; }
-  const dur=await getYTDuration(vid);
-  if(goBtn){ goBtn.disabled=false; goBtn.textContent='▶ JOGAR'; }
-  if(dur>MAX_SONG_SECONDS){ showTooLongMsg(); return; }
-
-  lastYtUrl=url; lastVideoUrl=vid;
+  if(goBtn){ goBtn.disabled=true; goBtn.textContent='CARREGANDO MP3...'; }
+  const AudioCtx=window.AudioContext||window.webkitAudioContext;
+  if(!AudioCtx){
+    if(msgEl){ msgEl.textContent='Este navegador não consegue reproduzir áudio.'; msgEl.style.display='block'; }
+    if(goBtn){ goBtn.disabled=false; goBtn.textContent='▶ JOGAR'; }
+    return;
+  }
+  if(!audioCtx) audioCtx=new AudioCtx();
+  const resume=audioCtx.state==='suspended'?audioCtx.resume():Promise.resolve();
   showScreen('loadScr');
-  document.getElementById('loadTxt').textContent='CARREGANDO';
-  const skipBtn=document.getElementById('loadSkipBtn');
-  if(skipBtn) skipBtn.style.display='none';
-
   try{
-    setProgress(25,'Buscando informações do vídeo...');
-    const oembed=await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${vid}&format=json`)
-      .then(r=>r.json()).catch(()=>({}));
-    pendingTitle=oembed.title||url;
-    // BUG CORRIGIDO (jul/2026): usava a duração REAL do vídeo (dur, de getYTDuration)
-    // só pra checar o limite de 10min e depois jogava fora (pendingDuration=0 → 240).
-    // Com isso, se a análise real do ritmo falhasse (yt-dlp/servidor fora), songDuration
-    // ficava 240s e a Guerra Estelar disparava o finisher em ~4min mesmo numa música de
-    // 9min (boss morria cedo). Agora a duração real vira o pendingDuration.
-    pendingDuration = dur>10 ? dur : 0;
-    setProgress(100,'Pronto! ✓');
+    document.getElementById('loadTxt').textContent='CARREGANDO MP3';
+    setProgress(12,'Baixando a música oficial...');
+    const response=await fetch(song.audioUrl,{cache:'force-cache'});
+    if(!response.ok) throw new Error(`Não consegui baixar o MP3 (HTTP ${response.status}).`);
+    const raw=await response.arrayBuffer();
+    setProgress(48,'Preparando o áudio...');
+    const decoded=await audioCtx.decodeAudioData(raw);
+    await resume;
+    if(!Number.isFinite(decoded.duration)||decoded.duration<=0||decoded.duration>MAX_SONG_SECONDS){
+      throw new Error('A duração do MP3 precisa ser de até 10 minutos.');
+    }
+    audioBuffer=decoded;
+    setProgress(76,'Extraindo o ritmo diretamente do MP3...');
+    pendingWaveBeats=await detectBeats(decoded);
+    if(pendingWaveBeats.length<4) throw new Error('Não encontrei batidas suficientes neste MP3. Peça ao RH para revisar o arquivo.');
+    pendingFixedSong=song;
+    pendingTitle=song.name;
+    pendingDuration=decoded.duration;
+    lastYtUrl='';
+    lastVideoUrl=/^[\w-]{11}$/.test(song.clipVideoId||'')?song.clipVideoId:'';
+    gameMode='classic';
+    localStorage.setItem('dw_gamemode','classic');
+    bgMode=lastVideoUrl?'video':'effects';
+    setProgress(100,'Ritmo do MP3 preparado!');
     await delay(250);
-    showPreview(url,pendingTitle,pendingDuration||240);
+    showPreview('',pendingTitle,pendingDuration);
+    document.getElementById('prevArtist').textContent='MÚSICA OFICIAL · MP3';
+    document.getElementById('prevTitle').textContent=pendingTitle;
+    updateBgPickerUI();
+    selectMode('classic');
+    const fast=document.querySelector('.prev-play-fast');
+    if(fast) fast.style.display='none';
+    const play=document.querySelector('.prev-play');
+    if(play){ play.querySelector('span').innerHTML='PLAY <small>(ritmo do MP3)</small>'; }
+    const note=document.querySelector('.prev-play-note');
+    if(note) note.style.display='none';
+    if(lastVideoUrl){
+      const thumb=`https://img.youtube.com/vi/${lastVideoUrl}/hqdefault.jpg`;
+      const image=document.getElementById('prevThumb');
+      image.onerror=()=>{ image.style.display='none'; document.getElementById('prevThumbFb').style.display='flex'; };
+      image.src=thumb; image.style.display='block';
+      document.getElementById('prevThumbFb').style.display='none';
+      document.getElementById('previewBg').style.backgroundImage=`url(${thumb})`;
+    }
   }catch(err){
-    document.getElementById('loadTxt').textContent='ERRO';
-    setProgress(0,err.message);
-    await delay(3000); goMenu();
+    audioBuffer=null; pendingWaveBeats=[]; pendingFixedSong=null;
+    document.getElementById('loadTxt').textContent='NÃO FOI POSSÍVEL CARREGAR';
+    setProgress(0,err.message,true);
+    const skipBtn=document.getElementById('loadSkipBtn');
+    if(skipBtn) skipBtn.style.display='none';
+    await delay(2500); goMenu();
+  }finally{
+    if(goBtn){ goBtn.disabled=false; goBtn.textContent='▶ JOGAR'; }
   }
 }
 
 function showPreview(url,title,dur){
+  const fastButton=document.querySelector('.prev-play-fast');
+  if(fastButton) fastButton.style.display='';
+  const playButton=document.querySelector('.prev-play');
+  if(playButton) playButton.querySelector('span').innerHTML='PLAY <small>(ritmo real)</small>';
+  const playNote=document.querySelector('.prev-play-note');
+  if(playNote) playNote.style.display='';
   const vid=getYTId(url);
   // Só vale a pena baixar se o jogador for usar o clipe — dá o máximo de tempo
   // possível (o jogador ainda vai escolher dificuldade/personagem) pro servidor
@@ -6284,68 +6292,25 @@ async function _ytdlCheckStatus(videoId){
 }
 function _ytdlServeUrl(videoId){ return `${unikoServerBase()}/api/ytdl/serve/${videoId}`; }
 
-// Busca o mapa de ritmo REAL no servidor (com polling enquanto analisa).
-// Lança erro se falhar — o chamador cai no modo estimado.
-async function fetchBeatmap(videoId){
-  const base=unikoServerBase();
-  const t0=Date.now();
-  const MAXMS=120000;
-  while(Date.now()-t0<MAXMS){
-    let r;
-    try{
-      r=await fetch(`${base}/api/uniko/beatmap/${videoId}`,{cache:'no-store'}).then(x=>x.json());
-    }catch(e){ throw new Error('servidor inacessível'); }
-    if(!r) throw new Error('resposta vazia');
-    if(r.status==='ready') return r;
-    if(r.status==='error'){ const _e=new Error(r.error||'falha na análise'); _e.needCookies=!!r.needCookies; throw _e; }
-    // analyzing → mostra progresso do servidor (capado em 90 até ficar pronto)
-    const sp=typeof r.progress==='number'?r.progress:10;
-    setProgress(Math.min(90, 8+sp*0.82), 'Analisando o ritmo da música...');
-    await delay(1500);
+async function beginFromPreview(){
+  if(!pendingFixedSong||!audioBuffer||!pendingWaveBeats.length){
+    showScreen('loadScr');
+    document.getElementById('loadTxt').textContent='MÚSICA NÃO DISPONÍVEL';
+    setProgress(0,'Escolha uma música oficial com MP3 cadastrado pelo Dashboard RH.',true);
+    await delay(2200); goMenu(); return;
   }
-  throw new Error('análise demorou demais');
-}
-
-async function beginFromPreview(skipReal){
   showScreen('loadScr');
-  document.getElementById('loadTxt').textContent=skipReal?'PREPARANDO':'ANALISANDO RITMO';
-  setProgress(8,skipReal?'Gerando mapa...':'Analisando o ritmo da música...');
-  songTitle=pendingTitle; songDuration=pendingDuration>10?pendingDuration:240; audioBuffer=null;
-
-  const vid=(lastVideoUrl&&/^[a-zA-Z0-9_-]{11}$/.test(lastVideoUrl))?lastVideoUrl:getYTId(lastYtUrl||'');
-  // Semeia o RNG do mapa por vídeo+dificuldade → mapa único e reproduzível por música.
-  seedMapFor(vid?vid+'|'+difficulty:null);
-  let bm=null, realErr='', realNeedCookies=false;
-  // Modo rápido: pula a análise do servidor e usa o ritmo estimado na hora.
-  if(!skipReal && vid){ try{ bm=await fetchBeatmap(vid); }catch(e){ realErr=e.message; realNeedCookies=!!e.needCookies; console.warn('[beatmap]',e.message); } }
-
-  let beats, meta;
-  if(bm&&Array.isArray(bm.beats)&&bm.beats.length){
-    beats=bm.beats;
-    if(bm.duration>10) songDuration=bm.duration;
-    meta={real:true, sustains:bm.sustains||[], strengths:bm.strengths||[]};
-    setProgress(94, bm.cached?'Ritmo carregado! ✓':'Ritmo analisado! ✓');
-  } else {
-    // Fallback: ritmo estimado pelo título. Se o ritmo REAL falhou, registra o motivo
-    // só no console (e no painel `), sem aparecer pro jogador.
-    if(realErr){
-      // Erro de COOKIE (extensão Cat-Bot não instalada / cookies expirados): mostra a tela
-      // grande com download da extensão + passo a passo (Chrome/Opera) antes de seguir.
-      if(realNeedCookies){ await showCookieHelp(); }
-      // O motivo NÃO aparece mais na tela: só no console do navegador e no painel ` (DIAG).
-      console.error('[beatmap] ritmo real falhou'+(vid?' ['+vid+']':'')+': '+realErr+' — usando ritmo estimado');
-    }
-    setProgress(55,'Preparando o mapa...');
-    const bpm=estimateBPM(pendingTitle);
-    beats=generateBeatsFromBPM(bpm,songDuration);
-    meta={real:false};
-  }
-  setProgress(97,'Gerando mapa...');
-  chart=generateChart(beats,songDuration,DIFF_CFG[difficulty],meta);
+  document.getElementById('loadTxt').textContent='PREPARANDO MAPA DO MP3';
+  setProgress(20,'Usando o ritmo extraído do MP3...');
+  songTitle=pendingTitle;
+  songDuration=pendingDuration;
+  seedMapFor(pendingFixedSong.id+'|'+difficulty);
+  chart=generateChart(pendingWaveBeats,songDuration,DIFF_CFG[difficulty],{real:true});
   maxPossibleScore=chart.length*1000+chart.filter(n=>n.holdDur>0).length*1000;
-  resetMapRng(); // fora da geração, o resto do jogo volta ao aleatório puro
-  setProgress(100,'Pronto!');
-  await delay(200); beginGame();
+  resetMapRng();
+  setProgress(100,'Mapa do MP3 pronto!');
+  await delay(200);
+  beginGame();
 }
 /* ═══ RNG SEMEADO POR MÚSICA ═══
    Cada vídeo gera um mapa ÚNICO e reproduzível: a mesma música+dificuldade
@@ -6452,14 +6417,13 @@ async function detectBeats(ab){
     let e=0;for(let j=i;j<i+win;j++) e+=ch[j]*ch[j];
     energies.push(e/win);
   }
-  const lwin=Math.floor(sr*100/1000); const lowEnergies=[];
-  for(let i=0;i+lwin<ch.length;i+=hop){
-    let e=0;for(let j=i;j<i+lwin;j++) e+=ch[j]*ch[j];
-    lowEnergies.push(e/lwin);
-  }
-  const n=Math.min(energies.length,lowEnergies.length);
+  const n=energies.length;
   const combined=new Float32Array(n);
-  for(let i=0;i<n;i++) combined[i]=energies[i]*.6+lowEnergies[i]*.4;
+  let rolling=0;
+  for(let i=0;i<n;i++){
+    rolling+=energies[i]-(i>=10?energies[i-10]:0);
+    combined[i]=energies[i]*.6+(rolling/Math.min(i+1,10))*.4;
+  }
   const ctx2=Math.floor(700/hopMs); const minGap=Math.floor(150/hopMs);
   const beats=[];let lastB=-minGap;
   for(let i=ctx2;i<combined.length-ctx2;i++){
@@ -6787,7 +6751,7 @@ function beginGame(){
   // pro vídeo de fundo (modo COM CLIPE) quanto pro iframe de áudio oculto (modo SEM
   // CLIPE, o padrão) — antes só cobria bgMode==='video', deixando o modo padrão sem
   // som nenhum no celular. Mostra overlay "TOQUE PARA COMEÇAR" e libera dentro do gesto.
-  if(IS_MOBILE && lastVideoUrl){
+  if(IS_MOBILE && lastVideoUrl && !audioBuffer){
     _mobileTapStart();
   } else {
     _beginPlaybackNow(4.2);
@@ -6806,6 +6770,11 @@ function _beginPlaybackNow(startDelay){
     gameStartAudioTime=audioCtx.currentTime+startDelay; gameStartWallTime=performance.now()+startDelay*1000;
     srcNode.start(gameStartAudioTime);
     srcNode.onended=()=>{if(gameState==='playing') setTimeout(showResult,1500);};
+    if(bgMode==='video'&&lastVideoUrl){
+      setTimeout(()=>{
+        if(gameState==='playing'||gameState==='countdown') _beginVideoBg(lastVideoUrl,true,true,true);
+      },startDelay*1000);
+    }
   } else {
     gameStartWallTime=performance.now()+startDelay*1000;
     if(bgMode==='video'&&lastVideoUrl){
@@ -12106,15 +12075,18 @@ function showResult(){
   showScreen('resScr');
 
   // ── Salva na biblioteca ──
-  if(lastYtUrl && songTitle && songTitle!=='DEMO MODE'){
-    const vid=getYTId(lastYtUrl);
-    const thumbUrl=vid?`https://img.youtube.com/vi/${vid}/mqdefault.jpg`:'';
-    libSaveEntry(lastYtUrl, songTitle, thumbUrl, score.v, grade, col, Math.min(5,sl2), difficulty);
+  if((pendingFixedSong||lastYtUrl) && songTitle && songTitle!=='DEMO MODE'){
+    const vid=pendingFixedSong?.clipVideoId||getYTId(lastYtUrl);
+    if(pendingFixedSong) libSaveFixedEntry(pendingFixedSong,score.v,grade,col,Math.min(5,sl2),difficulty);
+    else {
+      const thumbUrl=vid?`https://img.youtube.com/vi/${vid}/mqdefault.jpg`:'';
+      libSaveEntry(lastYtUrl, songTitle, thumbUrl, score.v, grade, col, Math.min(5,sl2), difficulty);
+    }
     // Envia a pontuação ao app React para o RANKING GLOBAL (Supabase)
     try{
       (window.parent!==window?window.parent:window).postMessage({
         type:'UNIKO_SCORE_SUBMIT', score:score.v, song:songTitle,
-        grade:grade, diff:difficulty, vid:getYTId(lastYtUrl),
+        grade:grade, diff:difficulty, vid:vid||'',
         nick:(profile&&profile.name)||'', avatar:(profile&&profile.avatarId)||'', border:(profile&&profile.borderId)||'',
       },'*');
     }catch(e){}
@@ -12407,7 +12379,7 @@ document.getElementById('gc').addEventListener('pointerdown',e=>{
 document.getElementById('gc').addEventListener('pointerup',()=>{ if(gameMode==='wargame'&&WG.touchKind){ wgRelease(WG.touchKind); WG.touchKind=null; } });
 document.getElementById('gc').addEventListener('pointercancel',()=>{ if(gameMode==='wargame'&&WG.touchKind){ wgRelease(WG.touchKind); WG.touchKind=null; } });
 
-document.getElementById('urlIn').addEventListener('keydown',e=>{if(e.key==='Enter') startLoad();});
+renderFixedWaveSongs();
 
 
 // ═══════════════════════════════════════════════
@@ -12482,6 +12454,26 @@ function libSaveEntry(ytUrl, title, thumbUrl, scoreVal, gradeStr, gradeCol, star
   } else {
     entries.unshift({ vid, ytUrl, title, thumbUrl:tu, score:scoreVal, grade:gradeStr, gradeCol, stars:starsCount, diff, mode, playedAt:now });
     if(entries.length>50) entries.pop(); // máximo 50
+  }
+  libSave(entries);
+}
+
+function libSaveFixedEntry(song, scoreVal, gradeStr, gradeCol, starsCount, diff){
+  const entries=libLoad();
+  const idx=entries.findIndex(e=>e.fixedSongId===song.id&&e.diff===diff);
+  const now=Date.now();
+  const thumbUrl=/^[\w-]{11}$/.test(song.clipVideoId||'')?`https://img.youtube.com/vi/${song.clipVideoId}/mqdefault.jpg`:'';
+  const mode=(typeof gameMode!=='undefined')?gameMode:'classic';
+  if(idx>=0){
+    const entry=entries[idx];
+    entry.playedAt=now; entry.mode=mode;
+    if(scoreVal>=(entry.score||0)){
+      Object.assign(entry,{score:scoreVal,grade:gradeStr,gradeCol,stars:starsCount,title:song.name,thumbUrl});
+    }
+    entries.splice(idx,1); entries.unshift(entry);
+  }else{
+    entries.unshift({fixedSongId:song.id,title:song.name,thumbUrl,score:scoreVal,grade:gradeStr,gradeCol,stars:starsCount,diff,mode,playedAt:now});
+    if(entries.length>LIB_MAX) entries.pop();
   }
   libSave(entries);
 }
@@ -12566,39 +12558,17 @@ function renderLibrary(){
   });
 }
 
-async function libReplay(idx){
+function libReplay(idx){
   closeLibrary();
   const e = _libCache[idx];
   if(!e){ goMenu(); return; }
-  const vid=getYTId(e.ytUrl);
-  if(!vid){ goMenu(); return; }
-
-  // Mesmo limite de 10 minutos, pro caso de músicas antigas salvas antes dessa regra existir.
-  const dur=await getYTDuration(vid);
-  if(dur>MAX_SONG_SECONDS){ showTooLongMsg(); return; }
-
-  lastYtUrl = e.ytUrl;
-  selectDiff(e.diff||'normal');
-  lastVideoUrl=vid;
-  showScreen('loadScr');
-  document.getElementById('loadTxt').textContent='CARREGANDO';
-  const skipBtn=document.getElementById('loadSkipBtn');
-  if(skipBtn) skipBtn.style.display='none';
-  try{
-    setProgress(25,'Buscando informações...');
-    const oembed=await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${vid}&format=json`).then(r=>r.json()).catch(()=>({}));
-    pendingTitle=oembed.title||e.title||e.ytUrl;
-    // Duração REAL do vídeo (dur, de getYTDuration) tem prioridade sobre e.dur (que
-    // pode vir errado/ausente → 240) — ver bug corrigido no outro caminho de preview.
-    pendingDuration = dur>10 ? dur : (e.dur||240);
-    setProgress(100,'Pronto! ✓');
-    await delay(250);
-    showPreview(e.ytUrl, pendingTitle, pendingDuration);
-  }catch(err){
-    document.getElementById('loadTxt').textContent='ERRO';
-    setProgress(0,err.message);
-    await delay(3000); goMenu();
+  if(e.fixedSongId){
+    const select=document.getElementById('waveSongSelect');
+    if(select) select.value=e.fixedSongId;
+    return startLoad();
   }
+  const msg=document.getElementById('urlMsg');
+  if(msg){ msg.textContent='Esta música antiga não tem MP3 oficial e não pode mais ser reproduzida. Escolha uma música publicada pelo RH.'; msg.style.display='block'; }
 }
 
 
@@ -12992,8 +12962,9 @@ function pollGamepad(){
       if(navUp  ||navLeft) { gpMenuIdx=Math.max(0,gpMenuIdx-1);         gpHighlightMenu(); }
       // Cruz (✕/A) abre o painel em foco
       if(confirm){
-        const urlIn=document.getElementById('urlIn');
-        if(urlIn && urlIn.value.trim()){ startLoad(); } // se há URL digitada, ✕ começa
+        const playPanel=document.getElementById('panelPlay');
+        const songSelect=document.getElementById('waveSongSelect');
+        if(playPanel&&!playPanel.classList.contains('off')&&songSelect&&songSelect.value){ startLoad(); }
         else { const b=navBtns[gpMenuIdx]; if(b) b.click(); }
       }
       if(triBtn) openLibrary();                 // Triângulo: atalho p/ Biblioteca

@@ -708,7 +708,7 @@ const criarBotsDaSala = (jogadores, quantidade = 0) => {
   });
 };
 
-const desenhoDoBot = (word) => {
+const desenhoDoBot = (word, roomThemeId = 'geral') => {
   const n = norm(word).replace(/[^a-z0-9]+/g, ' ').trim();
   const has = (pattern) => new RegExp(`(?:^|\\s)(?:${pattern.source})(?=$|\\s)`).test(n);
   const azul = '#2864A8', tinta = '#172235', rosa = '#FF8FB1';
@@ -1457,11 +1457,165 @@ const desenhoDoBot = (word) => {
     l(.65, .53, .8, .7, '#F1C27D', 8), c(.76, .62, .86, .72, '#69D8F5', false, 6),
     s([[.25, .24], [.28, .17], [.31, .24]], '#69D8F5', 5),
   ];
+  // Geral herda a categoria original da palavra, sem usar o tema da sala como desenho.
+  const sourceThemeId = roomThemeId === 'geral'
+    ? THEMES.find(theme => theme.words.some(themeWord => (
+      norm(themeWord).replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ') === n
+    )))?.id
+    : roomThemeId;
+  const tema = sourceThemeId || 'objetos';
+  if (['escritorio', 'escola'].includes(tema)) return [
+    r(.2, .2, .8, .68, '#D8E5F4', true), r(.25, .26, .75, .62, '#FFFFFF', true),
+    l(.34, .38, .66, .38, '#45B8E8', 5), l(.34, .47, .61, .47, '#45B8E8', 5),
+    l(.34, .56, .57, .56, '#45B8E8', 5), r(.4, .69, .6, .76, '#8999AA', true),
+  ];
+  if (['comida', 'restaurante'].includes(tema)) return [
+    c(.22, .28, .78, .76, '#FFFFFF', false, 9), c(.31, .37, .69, .67, '#F2B84B', true),
+    c(.39, .43, .44, .48, '#E85D75', true, 2), c(.56, .52, .61, .57, '#49B675', true, 2),
+    l(.31, .33, .69, .33, '#8999AA', 3), l(.5, .2, .5, .29, '#8999AA', 3),
+  ];
+  if (['animais', 'fazenda'].includes(tema)) return [
+    c(.28, .29, .72, .73, '#F1C27D', true), tri(.28, .4, .4, .23, '#F1C27D', true),
+    tri(.6, .23, .72, .4, '#F1C27D', true), c(.39, .42, .44, .48, tinta, true, 2),
+    c(.56, .42, .61, .48, tinta, true, 2), c(.45, .52, .55, .61, rosa, true, 3),
+    l(.5, .61, .5, .66, tinta, 3), l(.31, .69, .26, .82, '#9A5B38', 6),
+    l(.69, .69, .74, .82, '#9A5B38', 6),
+  ];
+  if (['filmes', 'disney'].includes(tema)) return [
+    r(.2, .24, .8, .76, '#26384D', true), r(.24, .4, .76, .72, '#20232B', true),
+    l(.28, .3, .4, .24, '#FFFFFF', 3), l(.46, .3, .58, .24, '#FFFFFF', 3),
+    l(.64, .3, .76, .24, '#FFFFFF', 3), a('star', .43, .45, .58, .64, '#FFD65A', true),
+    c(.3, .32, .34, .36, '#E85D75', true), c(.66, .32, .7, .36, '#49B675', true),
+  ];
+  if (['esportes'].includes(tema)) return [
+    c(.25, .2, .75, .7, '#FFD65A', true), s([[.5, .2], [.4, .39], [.5, .48], [.6, .39], [.5, .2]], '#FFFFFF', 5),
+    s([[.4, .39], [.27, .35]], '#FFFFFF', 4), s([[.6, .39], [.73, .35]], '#FFFFFF', 4),
+    s([[.5, .48], [.41, .66]], '#FFFFFF', 4), s([[.5, .48], [.59, .66]], '#FFFFFF', 4),
+    l(.18, .8, .82, .8, '#49B675', 6),
+  ];
+  if (['musica', 'artistas'].includes(tema)) return [
+    c(.26, .17, .5, .41, '#F1C27D', true), c(.31, .25, .48, .34, '#5B392B', true),
+    c(.36, .28, .39, .32, tinta, true, 2), c(.44, .28, .47, .32, tinta, true, 2),
+    c(.2, .43, .55, .81, '#8D5BD6', true), l(.46, .49, .69, .2, '#8999AA', 7),
+    c(.68, .12, .78, .23, '#8999AA', true), l(.56, .5, .56, .78, '#FFD65A', 4),
+    l(.22, .46, .13, .32, '#8999AA', 5), c(.1, .27, .16, .34, '#20232B', true),
+  ];
+  if (['natureza', 'clima'].includes(tema)) return [
+    c(.68, .16, .82, .3, '#FFD65A', true), r(.46, .54, .54, .83, '#9A5B38', true),
+    c(.3, .27, .7, .61, '#49B675', true), c(.21, .4, .46, .67, '#63CF87', true),
+    c(.54, .38, .79, .66, '#63CF87', true), l(.17, .83, .83, .83, '#49B675', 5),
+  ];
+  if (['tecnologia', 'games'].includes(tema)) return [
+    r(.2, .18, .8, .69, '#26384D', true), r(.25, .23, .75, .61, '#69D8F5', true),
+    c(.47, .64, .53, .71, '#8999AA', true), r(.34, .72, .66, .78, '#8999AA', true),
+    c(.34, .36, .42, .44, '#FFFFFF', true), c(.57, .35, .63, .41, '#FFD65A', true),
+    c(.62, .46, .68, .52, '#E85D75', true),
+  ];
+  if (['brasil', 'festajunina', 'natal'].includes(tema)) return [
+    ...(tema === 'natal'
+      ? [tri(.25, .66, .75, .74, '#1E7A5A', true), tri(.31, .45, .69, .64, '#0FA36B', true),
+        tri(.37, .26, .63, .47, '#49B675', true), r(.46, .74, .54, .86, '#8B5E34', true),
+        a('star', .43, .1, .57, .24, '#FFD65A', true)]
+      : [tri(.2, .27, .8, .73, '#1E7A5A', true), a('star', .42, .38, .58, .62, '#FFD65A', true),
+        c(.24, .19, .29, .24, '#E85D75', true), c(.71, .76, .76, .81, '#69D8F5', true),
+        ...(tema === 'festajunina' ? [l(.2, .18, .8, .18, '#8B5E34', 4), tri(.27, .19, .39, .39, '#E85D75', true), tri(.47, .19, .59, .39, '#FFD65A', true), tri(.67, .19, .79, .39, '#45B8E8', true)] : [])]),
+  ];
+  if (['objetos', 'construcao'].includes(tema)) return [
+    r(.25, .38, .75, .78, '#8999AA', true), r(.35, .24, .65, .42, '#8999AA', true),
+    l(.4, .25, .4, .39, '#26384D', 3), l(.6, .25, .6, .39, '#26384D', 3),
+    c(.44, .48, .56, .6, '#FFD65A', true), l(.5, .6, .5, .72, '#26384D', 4),
+  ];
+  if (['verbos'].includes(tema)) return [
+    c(.4, .16, .6, .35, '#F1C27D', true), c(.42, .23, .46, .28, tinta, true, 2),
+    c(.54, .23, .58, .28, tinta, true, 2), c(.37, .36, .63, .62, '#45B8E8', true),
+    s([[.4, .42], [.28, .5], [.2, .43]], '#F1C27D', 8), s([[.6, .42], [.72, .35], [.8, .4]], '#F1C27D', 8),
+    s([[.45, .6], [.35, .73], [.27, .82]], '#26384D', 8), s([[.55, .6], [.67, .69], [.77, .77]], '#26384D', 8),
+    ...(has(/dormir|bocejar/) ? [s([[.67, .18], [.72, .13], [.77, .18]], '#8D5BD6', 4)] : []),
+    ...(has(/correr|caminhar|fugir|perseguir|pedalar/) ? [l(.18, .3, .1, .24, '#FFD65A', 4), l(.22, .36, .13, .36, '#FFD65A', 4)] : []),
+  ];
+  if (['casa'].includes(tema)) return [
+    r(.28, .42, .72, .8, '#F5D9A8', true), tri(.2, .4, .8, .49, '#D94E45', true),
+    r(.43, .59, .57, .8, '#9A5B38', true), r(.33, .5, .41, .59, '#69D8F5', true),
+    r(.59, .5, .67, .59, '#69D8F5', true), l(.18, .82, .82, .82, '#49B675', 5),
+  ];
+  if (['profissoes'].includes(tema)) return [
+    c(.39, .16, .61, .39, '#F1C27D', true), c(.34, .38, .66, .72, '#45B8E8', true),
+    l(.36, .46, .22, .64, '#F1C27D', 8), l(.64, .46, .78, .64, '#F1C27D', 8),
+    r(.43, .46, .57, .61, '#8999AA', true), l(.43, .5, .57, .5, '#FFFFFF', 3),
+    l(.43, .55, .54, .55, '#FFFFFF', 3), l(.42, .71, .39, .84, '#26384D', 7),
+    l(.58, .71, .61, .84, '#26384D', 7),
+  ];
+  if (['hospital'].includes(tema)) return [
+    r(.2, .2, .8, .8, '#FFFFFF', true), r(.43, .28, .57, .72, '#E63946', true),
+    r(.28, .43, .72, .57, '#E63946', true), c(.68, .15, .81, .28, '#45B8E8', false, 5),
+  ];
+  if (['transporte'].includes(tema)) return [
+    r(.2, .38, .8, .66, '#45B8E8', true), tri(.33, .23, .67, .42, '#69D8F5', true),
+    c(.27, .59, .43, .75, tinta, true), c(.57, .59, .73, .75, tinta, true),
+    c(.31, .63, .39, .71, '#D8E5F4', true, 2), c(.61, .63, .69, .71, '#D8E5F4', true, 2),
+    l(.16, .79, .84, .79, '#8999AA', 4),
+  ];
+  if (['roupas'].includes(tema)) return [
+    s([[.4, .22], [.32, .27], [.2, .36], [.28, .49], [.36, .43], [.36, .78],
+      [.64, .78], [.64, .43], [.72, .49], [.8, .36], [.68, .27], [.6, .22],
+      [.55, .31], [.5, .34], [.45, .31], [.4, .22]], '#45B8E8', 8),
+    l(.38, .58, .62, .58, '#FFFFFF', 4), c(.48, .4, .52, .44, '#FFD65A', true, 2),
+  ];
+  if (['corpo'].includes(tema)) return [
+    c(.4, .14, .6, .32, '#F1C27D', true), c(.39, .21, .43, .26, tinta, true, 2),
+    c(.57, .21, .61, .26, tinta, true, 2), c(.36, .34, .64, .62, '#45B8E8', true),
+    s([[.38, .4], [.25, .51], [.22, .65]], '#F1C27D', 8),
+    s([[.62, .4], [.75, .51], [.78, .65]], '#F1C27D', 8),
+    l(.43, .61, .39, .84, '#8999AA', 8), l(.57, .61, .61, .84, '#8999AA', 8),
+    c(.45, .4, .55, .51, '#E63946', true, 2),
+  ];
+  if (['viagem'].includes(tema)) return [
+    r(.26, .31, .74, .79, '#45B8E8', true), r(.39, .2, .61, .34, '#8999AA', false),
+    l(.26, .42, .74, .42, '#D8F3FF', 4), c(.43, .49, .57, .63, '#FFD65A', true),
+    l(.35, .8, .32, .88, '#26384D', 4), l(.65, .8, .68, .88, '#26384D', 4),
+  ];
+  if (['fantasia', 'terror', 'superherois'].includes(tema)) return [
+    ...(tema === 'terror'
+      ? [c(.32, .18, .68, .68, '#FFFFFF', true), c(.39, .35, .45, .42, tinta, true), c(.55, .35, .61, .42, tinta, true), s([[.4, .55], [.5, .62], [.6, .55]], tinta, 4), s([[.32, .67], [.24, .82], [.4, .72]], '#FFFFFF', 7), s([[.68, .67], [.76, .82], [.6, .72]], '#FFFFFF', 7)]
+      : [c(.4, .14, .6, .34, '#F1C27D', true), c(.35, .32, .65, .62, '#8D5BD6', true),
+        ...(tema === 'superherois' ? [s([[.35, .42], [.16, .8], [.5, .7], [.84, .8], [.65, .42]], '#E63946', 8), a('star', .42, .39, .58, .55, '#FFD65A', true)] : [tri(.3, .18, .7, .36, '#FFD65A', true), l(.5, .14, .5, .06, '#45B8E8', 5), c(.76, .6, .88, .72, '#45B8E8', false, 4)])]),
+  ];
+  if (['emocoes'].includes(tema)) return [
+    c(.27, .19, .73, .75, '#FFD65A', true), c(.38, .37, .43, .43, tinta, true, 2),
+    c(.57, .37, .62, .43, tinta, true, 2),
+    has(/triste|chor|medo|bravo|raiva|assust/) ? s([[.38, .62], [.44, .55], [.5, .54], [.56, .55], [.62, .62]], '#E85D75', 5)
+      : s([[.38, .53], [.44, .61], [.5, .64], [.56, .61], [.62, .53]], '#E85D75', 5),
+    ...(has(/sono|cansad|entediad/) ? [s([[.67, .22], [.72, .16], [.77, .22]], '#8D5BD6', 4)] : []),
+  ];
+  if (['espaco'].includes(tema)) return [
+    r(.43, .34, .57, .72, '#D8E5F4', true), tri(.35, .39, .65, .5, '#E85D75', true),
+    tri(.42, .23, .58, .37, '#FFFFFF', true), tri(.41, .66, .59, .66, '#FF8B45', true),
+    l(.5, .18, .5, .08, '#8999AA', 3), c(.47, .04, .53, .1, '#45B8E8', true),
+    a('star', .18, .21, .27, .3, '#FFD65A', true), c(.73, .71, .84, .82, '#8D5BD6', true),
+  ];
+  if (['praia'].includes(tema)) return [
+    c(.68, .16, .82, .3, '#FFD65A', true),
+    s([[.15, .52], [.28, .46], [.42, .52], [.56, .46], [.7, .52], [.84, .46]], '#45B8E8', 8),
+    s([[.15, .66], [.28, .6], [.42, .66], [.56, .6], [.7, .66], [.84, .6]], '#2864A8', 7),
+    l(.28, .38, .28, .78, '#9A5B38', 4), s([[.15, .4], [.28, .22], [.43, .4]], '#FF8B45', 7),
+    l(.16, .8, .84, .8, '#F2B84B', 5),
+  ];
+  if (['disney'].includes(tema)) return [
+    r(.25, .42, .75, .82, '#8D5BD6', true), tri(.18, .4, .82, .52, '#FFD65A', true),
+    r(.42, .57, .58, .82, '#D8F3FF', true), c(.34, .55, .4, .61, '#69D8F5', true),
+    c(.6, .55, .66, .61, '#69D8F5', true), a('star', .44, .19, .56, .32, '#FFD65A', true),
+    c(.22, .22, .3, .3, '#E85D75', true), c(.7, .23, .78, .31, '#49B675', true),
+  ];
+  if (['cagonas'].includes(tema)) return [
+    c(.28, .42, .62, .75, '#FF8FB1', true), s([[.53, .58], [.55, .42], [.61, .32], [.68, .3], [.72, .35]], '#E85D75', 9),
+    tri(.67, .27, .84, .34, '#FFD65A', true), l(.42, .73, .4, .9, '#E85D75', 4),
+    l(.57, .73, .6, .9, '#E85D75', 4), l(.35, .9, .45, .9, '#8999AA', 3),
+    l(.56, .9, .66, .9, '#8999AA', 3), a('star', .18, .19, .3, .31, '#FFD65A', true),
+  ];
   return [
-    c(.32, .25, .68, .61, '#45B8E8', true), c(.39, .36, .44, .42, tinta, true, 2),
-    c(.56, .36, .61, .42, tinta, true, 2), s([[.41, .5], [.5, .56], [.59, .5]], '#E85D75', 5),
-    l(.41, .65, .32, .8, '#FF8B45', 8), l(.59, .65, .68, .8, '#FF8B45', 8),
-    c(.17, .18, .24, .25, '#FFD65A', true, 2), c(.76, .73, .83, .8, '#8D5BD6', true, 2),
+    r(.23, .38, .77, .76, '#8999AA', true), r(.34, .25, .66, .42, '#8999AA', true),
+    l(.4, .26, .4, .4, '#26384D', 3), l(.6, .26, .6, .4, '#26384D', 3),
+    c(.44, .5, .56, .62, '#FFD65A', true), l(.5, .62, .5, .72, '#26384D', 4),
   ];
 };
 
@@ -2953,7 +3107,7 @@ const Sala = ({ roomId, name, photo, players, onLeave, onAbrirPicker, zoomOut })
     const desenhistaBot = playersRef.current.find(p => p.isBot && p.name === state.drawer);
     if (!desenhistaBot) return;
     if (desenhoBotRef.current.key !== chaveRodada) desenhoBotRef.current = { key: chaveRodada, enviados: 0 };
-    const acoes = desenhoDoBot(dec(state.wordEnc));
+    const acoes = desenhoDoBot(dec(state.wordEnc), state.themeId);
     const inicio = desenhoBotRef.current.enviados;
     const timers = acoes.slice(inicio).map((act, i) => setTimeout(() => {
       const atual = stateRef.current;
