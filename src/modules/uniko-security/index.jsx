@@ -478,7 +478,6 @@ const UnikoSecurity = ({ onBack }) => {
       }));
     try {
       gerarComprovanteMensagens({
-        moduleName: 'Uniko WhatsApp',
         contactName: selectedContact?.name,
         contactPhone: selectedContact?.wa_id ? `+${selectedContact.wa_id}` : '',
         messages,

@@ -397,7 +397,6 @@ const UnikoSafer = ({ onBack }) => {
       }));
     try {
       gerarComprovanteMensagens({
-        moduleName: 'Uniko Safer',
         contactName: selectedContact?.name,
         contactPhone: selectedContact?.phone_number,
         messages,
