@@ -924,6 +924,7 @@ export async function countOwnedUnikos(player) {
    em diante o evento já está esgotado. ─────────────────────────────────────── */
 export const CAPTURE_MAX_WINNERS_DEFAULT = 3; // eventos sem maxWinners definido (compatibilidade)
 export const CAPTURE_MAX_WINNERS_CAP = 15;    // teto absoluto (mesmo que o seletor do admin e a função no banco)
+export const getCapturePlayerName = () => String(getAuthUser()?.name || '').trim();
 export function maxWinnersFor(cfg) {
   const n = Math.floor(Number(cfg?.maxWinners));
   if (!Number.isFinite(n) || n < 1) return CAPTURE_MAX_WINNERS_DEFAULT;
@@ -1031,7 +1032,11 @@ export function subscribeCaptureWinner(cfg, onWinner) {
 // "Uniko aleatório por vaga" (mesma causa do bug já corrigido no Capture o
 // Número — ver claimCapture em captureNumero.js).
 export async function claimCapture(cfg, uniko) {
-  const me = getAuthUser()?.name || 'Você';
+  const me = getCapturePlayerName();
+  if (!me) {
+    console.error('[capture-uniko] captura bloqueada: nome do usuário não encontrado no token.');
+    return { won: false, alreadyMine: false, isFull: false, winner: null, missingPlayerName: true };
+  }
   const max = maxWinnersFor(cfg);
   const slotIds = Array.isArray(cfg?.slotUnikoIds) && cfg.slotUnikoIds.length
     ? cfg.slotUnikoIds.slice(0, max)

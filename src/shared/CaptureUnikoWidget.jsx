@@ -25,7 +25,7 @@ import {
   saveCaptureToCollection, emitCaptureState, emitCaptureSlotBusy, getCaptureResult, setCaptureResult,
   getCaptureReward, WINNER_PANEL_MS, fetchCaptureWinners, claimCapture, awardPrismas, addToMyUnikoCollection, fetchCaptureStreak, puzzleRequiredForStreak,
   registerCaptureTarget, onCaptureThrow, clearCaptureLocal, clearCaptureDone, isWithinWindow, subscribeCaptureWinner, syncCollectionFromServer,
-  loadCustomUnikos, getAllUnikos, loadRewardOverrides, nowMs, ensureServerClock, maxWinnersFor, captureEventId, unikoIdForSlot,
+  loadCustomUnikos, getAllUnikos, loadRewardOverrides, nowMs, ensureServerClock, maxWinnersFor, captureEventId, unikoIdForSlot, getCapturePlayerName,
 } from './captureUniko';
 
 // Só quem vem GANHANDO os eventos seguidos precisa resolver a constelação: depois de
@@ -39,6 +39,7 @@ const fmtWhen = (iso) => {
   try { return new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
   catch { return ''; }
 };
+const displayCapturePlayer = (player) => player === 'Você' ? 'Participante não identificado' : player;
 
 /* ── Som de alerta (Web Audio — sem asset): dois bipes ascendentes ── */
 let _audioCtx = null;
@@ -70,6 +71,7 @@ const CaptureUnikoWidget = ({ cfg, inPortal = false }) => {
   const uniko = getUniko(unikoIdForSlot(cfg, winners.length));
   const th = uniko.theme;
   const [phase, setPhase]         = useState('idle'); // idle | thrown | error | caught
+  const [phaseErrorMessage, setPhaseErrorMessage] = useState('');
   const [checked, setChecked]     = useState(false);
   const [nowTs, setNowTs]         = useState(Date.now());
   const [, forceRefresh]          = useState(0);
@@ -103,7 +105,7 @@ const CaptureUnikoWidget = ({ cfg, inPortal = false }) => {
   // cada uma vê o PRÓPRIO resultado; quem ainda não capturou continua vendo o encontro
   // disponível até esgotarem as vagas.
   const maxWinners = maxWinnersFor(cfg);
-  const me      = getAuthUser()?.name;
+  const me      = getCapturePlayerName();
   const myWin   = winners.find(w => w.player === me) || null;
   const isFull  = winners.length >= maxWinners;
   const latestWinner = winners.length ? winners[winners.length - 1] : null;
@@ -139,6 +141,7 @@ const CaptureUnikoWidget = ({ cfg, inPortal = false }) => {
   const eventId = captureEventId(cfg);
   useEffect(() => {
     setPhase('idle');
+    setPhaseErrorMessage('');
     resolvingRef.current = false;
     revealArmedRef.current = null;
     setWinners([]);
@@ -169,7 +172,7 @@ const CaptureUnikoWidget = ({ cfg, inPortal = false }) => {
       }
       setWinners(ws);
       setCaptureResult(cfg, ws);
-      const meNow = getAuthUser()?.name;
+      const meNow = getCapturePlayerName();
       /* O SERVIDOR manda. Se ainda há vaga e eu não sou um dos vencedores, a
          marca local de "esse evento já era" tem que CAIR — senão o card fica
          mudo mostrando "1 de 3 vagas usadas" sem deixar ninguém capturar.
@@ -395,6 +398,18 @@ const CaptureUnikoWidget = ({ cfg, inPortal = false }) => {
   // UMA tentativa só — captura sempre na primeira (sem chance de escapar).
   const resolveAttempt = async () => {
     resolvingRef.current = true;
+    const me = getCapturePlayerName();
+    if (!me) {
+      setPhaseErrorMessage('Seu nome não foi identificado. Atualize a página e tente novamente.');
+      setPhase('error');
+      setTimeout(() => {
+        setPhase('idle');
+        setPhaseErrorMessage('');
+        resolvingRef.current = false;
+      }, 3000);
+      return;
+    }
+    setPhaseErrorMessage('');
     // Recarrega os Unikos da Oficina E os overrides de recompensa dos fixos
     // (Vampire-Robot/Sereia) AGORA (não confia no cache carregado só no mount)
     // e resolve o `uniko` DE NOVO a partir dele — sem isso, um admin editando a
@@ -414,7 +429,17 @@ const CaptureUnikoWidget = ({ cfg, inPortal = false }) => {
     // mesma vaga e saíam com o MESMO Uniko/recompensa, mesmo no modo "Uniko
     // aleatório por vaga").
     const guessUniko = getUniko(unikoIdForSlot(cfg, winners.length)); // o mesmo que está na tela
-    const { won, alreadyMine, isFull: full, rejected, winner, winners: fullList, networkError } = await claimCapture(cfg, guessUniko);
+    const { won, alreadyMine, isFull: full, rejected, winner, winners: fullList, networkError, missingPlayerName } = await claimCapture(cfg, guessUniko);
+    if (missingPlayerName) {
+      setPhaseErrorMessage('Seu nome não foi identificado. Atualize a página e tente novamente.');
+      setPhase('error');
+      setTimeout(() => {
+        setPhase('idle');
+        setPhaseErrorMessage('');
+        resolvingRef.current = false;
+      }, 3000);
+      return;
+    }
     if (networkError || rejected) {
       // erro de verdade, ou recusa com vaga ainda sobrando (ver claimCapture)
       // — NÃO marca como feito; deixa tentar de novo em vez de fingir sucesso
@@ -423,7 +448,6 @@ const CaptureUnikoWidget = ({ cfg, inPortal = false }) => {
       setTimeout(() => { setPhase('idle'); resolvingRef.current = false; }, 1800);
       return;
     }
-    const me = getAuthUser()?.name || 'Você';
     markCaptureDone(cfg);
     setPhase('caught');
     setAvailable(false);
@@ -503,7 +527,7 @@ const CaptureUnikoWidget = ({ cfg, inPortal = false }) => {
                 {winners.length} de {maxWinners} {maxWinners === 1 ? 'vaga usada' : 'vagas usadas'}
               </div>
               <div style={{ fontSize: 'clamp(13px,1.15vw,15px)', fontWeight: 600, color: mth.ink, marginTop: 6, lineHeight: 1.55 }}>
-                Capturaram: {winners.map(w => w.player).join(', ')}
+                Capturaram: {winners.map(w => displayCapturePlayer(w.player)).join(', ')}
               </div>
             </div>
           </div>
@@ -563,7 +587,7 @@ const CaptureUnikoWidget = ({ cfg, inPortal = false }) => {
                 </div>
               )}
               <div style={{ fontSize: 'clamp(13px,1.15vw,15px)', fontWeight: 600, color: th.ink, marginTop: 11, lineHeight: 1.55 }}>
-                {isFull ? 'Capturaram: ' : 'Capturou: '}{winners.map(w => w.player).join(', ')}
+                {isFull ? 'Capturaram: ' : 'Capturou: '}{winners.map(w => displayCapturePlayer(w.player)).join(', ')}
               </div>
             </div>
           </div>
@@ -628,7 +652,7 @@ const CaptureUnikoWidget = ({ cfg, inPortal = false }) => {
 
           {phase === 'error' && (
             <div style={{ position: 'absolute', left: 0, right: 0, top: 62, textAlign: 'center', zIndex: 7, pointerEvents: 'none' }}>
-              <div style={{ display: 'inline-block', padding: '5px 14px', borderRadius: 12, background: 'rgba(0,0,0,.55)', color: '#ffb0b0', fontWeight: 800, fontSize: 13, border: '1px solid rgba(255,80,80,.4)' }}>Erro de conexão — tenta de novo</div>
+              <div style={{ display: 'inline-block', padding: '5px 14px', borderRadius: 12, background: 'rgba(0,0,0,.55)', color: '#ffb0b0', fontWeight: 800, fontSize: 13, border: '1px solid rgba(255,80,80,.4)' }}>{phaseErrorMessage || 'Erro de conexão — tenta de novo'}</div>
             </div>
           )}
 
