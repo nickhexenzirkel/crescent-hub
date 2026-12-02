@@ -13,6 +13,7 @@ import { T } from '../../contexts/theme';
 import { getAuthUser, SERVER_URL } from '../../contexts/user';
 import { supabase } from './securitySupabase';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { gerarComprovanteMensagens } from '../../shared/gerarComprovanteMensagens';
 import UnikoSidebarBrand from '../../shared/UnikoSidebarBrand';
 import ArquivoAnual from '../../shared/ArquivoAnual';
 
@@ -130,6 +131,8 @@ const UnikoSecurity = ({ onBack }) => {
   const [loadingChat, setLoadingChat] = useState(false);
   const [chatSearchOpen, setChatSearchOpen] = useState(false);
   const [chatSearchTerm, setChatSearchTerm] = useState('');
+  const [messageSelectionMode, setMessageSelectionMode] = useState(false);
+  const [selectedMessageIds, setSelectedMessageIds] = useState(new Set());
   const [contactModal, setContactModal] = useState(null); // {id, name, notes, tag_ids}
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -420,10 +423,10 @@ const UnikoSecurity = ({ onBack }) => {
   const loadChatMessages = async (contactId, { silent = false } = {}) => {
     if (!silent) setLoadingChat(true);
     const { data, error } = await supabase.from('uniko_security_messages')
-      .select('sent_at, direction, text, msg_type, media_url').eq('contact_id', contactId)
+      .select('id, sent_at, direction, text, msg_type, media_url').eq('contact_id', contactId)
       .order('sent_at', { ascending: false }).limit(CHAT_MESSAGES_LIMIT);
     if (error) { if (!silent) { flash('Erro ao carregar mensagens: ' + error.message); setLoadingChat(false); } return; }
-    setCurrentChatMessages((data || []).reverse().map(r => ({ timestamp: r.sent_at, direction: r.direction, text: r.text, msgType: r.msg_type, mediaUrl: r.media_url })));
+    setCurrentChatMessages((data || []).reverse().map(r => ({ id: r.id, timestamp: r.sent_at, direction: r.direction, text: r.text, msgType: r.msg_type, mediaUrl: r.media_url })));
     if (!silent) setLoadingChat(false);
   };
 
@@ -442,9 +445,47 @@ const UnikoSecurity = ({ onBack }) => {
     setSelectedContactId(id);
     setChatSearchOpen(false);
     setChatSearchTerm('');
+    setMessageSelectionMode(false);
+    setSelectedMessageIds(new Set());
     nearBottomRef.current = true; // toda conversa nova abre já no final
     loadChatMessages(id);
     logSecurityAction('view', { contactId: id, contactName: contacts.find(c => c.id === id)?.name || null });
+  };
+
+  const toggleMessageSelection = (messageId) => {
+    setSelectedMessageIds(previous => {
+      const next = new Set(previous);
+      if (next.has(messageId)) next.delete(messageId);
+      else next.add(messageId);
+      return next;
+    });
+  };
+
+  const cancelMessageSelection = () => {
+    setMessageSelectionMode(false);
+    setSelectedMessageIds(new Set());
+  };
+
+  const generateSelectedMessagesPdf = () => {
+    const messages = currentChatMessages
+      .filter(message => selectedMessageIds.has(message.id))
+      .map(message => ({
+        timestamp: message.timestamp,
+        fromMe: message.direction === 'out',
+        sender: message.direction === 'out' ? 'Você' : selectedContact?.name,
+        text: message.text,
+        mediaType: message.msgType,
+      }));
+    try {
+      gerarComprovanteMensagens({
+        moduleName: 'Uniko WhatsApp',
+        contactName: selectedContact?.name,
+        contactPhone: selectedContact?.wa_id ? `+${selectedContact.wa_id}` : '',
+        messages,
+      });
+    } catch (error) {
+      flash(`Erro ao gerar comprovante: ${error.message}`);
+    }
   };
 
   // Conversa aberta se atualiza sozinha (ver CHAT_POLL_MS) — silenciosa (sem
@@ -471,6 +512,8 @@ const UnikoSecurity = ({ onBack }) => {
       if (c) { setContacts(prev => prev.some(x => x.id === c.id) ? prev : [...prev, c]); setActiveCategory(c.category || 'faturamento'); }
     }
     setSelectedContactId(contactId);
+    setMessageSelectionMode(false);
+    setSelectedMessageIds(new Set());
     loadChatMessages(contactId);
     setChatSearchOpen(true);
     setChatSearchTerm(search);
@@ -582,19 +625,37 @@ const UnikoSecurity = ({ onBack }) => {
       const divider = key !== lastDay;
       lastDay = key;
       const fromMe = m.direction === 'out';
+      const messageSelected = selectedMessageIds.has(m.id);
       return (
-        <div key={i}>
+        <div key={m.id || i}>
           {divider && <div style={dividerStyle}>{formatDayLabel(m.timestamp)}</div>}
-          <div style={{ display: 'flex', justifyContent: fromMe ? 'flex-end' : 'flex-start', width: '100%', marginTop: 8 }}>
+          <div
+            onClick={() => messageSelectionMode && toggleMessageSelection(m.id)}
+            onKeyDown={event => {
+              if (messageSelectionMode && (event.key === 'Enter' || event.key === ' ')) {
+                event.preventDefault();
+                toggleMessageSelection(m.id);
+              }
+            }}
+            role={messageSelectionMode ? 'button' : undefined}
+            tabIndex={messageSelectionMode ? 0 : undefined}
+            aria-pressed={messageSelectionMode ? messageSelected : undefined}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: fromMe ? 'flex-end' : 'flex-start', width: '100%', marginTop: 8, gap: 8, cursor: messageSelectionMode ? 'pointer' : 'default' }}>
+            {messageSelectionMode && !fromMe && (
+              <div aria-hidden="true" style={{ width: 18, height: 18, borderRadius: '50%', border: `2px solid ${messageSelected ? T.gold : T.border}`, background: messageSelected ? T.gold : 'transparent', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, flexShrink: 0 }}>
+                {messageSelected ? '✓' : ''}
+              </div>
+            )}
             <div style={{ display: 'flex', flexDirection: 'column', maxWidth: '68%', alignItems: fromMe ? 'flex-end' : 'flex-start' }}>
               <div style={{ padding: m.msgType === 'image' && m.mediaUrl ? 4 : '8px 12px', borderRadius: 16, fontSize: 13.5, lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
                 background: fromMe ? (T.green || T.gold) : T.surface, color: fromMe ? '#fff' : T.text,
                 border: fromMe ? 'none' : `1px solid ${T.border}`,
-                borderBottomRightRadius: fromMe ? 4 : 16, borderBottomLeftRadius: fromMe ? 16 : 4 }}>
+                borderBottomRightRadius: fromMe ? 4 : 16, borderBottomLeftRadius: fromMe ? 16 : 4,
+                outline: messageSelectionMode && messageSelected ? `2px solid ${T.gold}` : 'none', outlineOffset: 2 }}>
                 {m.msgType === 'image' && m.mediaUrl ? (
                   <>
                     <img src={m.mediaUrl} alt="" style={{ display: 'block', maxWidth: 280, maxHeight: 320, borderRadius: 12, cursor: 'pointer' }}
-                      onClick={() => window.open(m.mediaUrl, '_blank', 'noopener')} />
+                      onClick={() => { if (!messageSelectionMode) window.open(m.mediaUrl, '_blank', 'noopener'); }} />
                     {m.text && m.text !== '[imagem]' && <div style={{ padding: '6px 6px 2px' }}>{m.text}</div>}
                   </>
                 ) : m.msgType === 'audio' && m.mediaUrl ? (
@@ -605,6 +666,11 @@ const UnikoSecurity = ({ onBack }) => {
               </div>
               <div style={{ fontSize: 10.5, color: T.textT, margin: '3px 4px 0' }}>{formatTime(m.timestamp)}</div>
             </div>
+            {messageSelectionMode && fromMe && (
+              <div aria-hidden="true" style={{ width: 18, height: 18, borderRadius: '50%', border: `2px solid ${messageSelected ? T.gold : T.border}`, background: messageSelected ? T.gold : 'transparent', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, flexShrink: 0 }}>
+                {messageSelected ? '✓' : ''}
+              </div>
+            )}
           </div>
         </div>
       );
@@ -754,7 +820,7 @@ const UnikoSecurity = ({ onBack }) => {
               </div>
             ) : (
               <>
-                <div style={{ height: 64, flexShrink: 0, borderBottom: `1px solid ${T.border}`, display: 'flex', alignItems: 'center', gap: 12, padding: '0 20px' }}>
+                <div style={{ minHeight: 64, flexShrink: 0, borderBottom: `1px solid ${T.border}`, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 20px', flexWrap: 'wrap' }}>
                   {isMobile && (
                     <button onClick={() => setSelectedContactId(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: T.textT, display: 'flex' }}><IcoBack /></button>
                   )}
@@ -763,13 +829,35 @@ const UnikoSecurity = ({ onBack }) => {
                     <div style={{ fontSize: 14.5, fontWeight: 700, color: T.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{selectedContact.name}</div>
                     {selectedContact.wa_id && <div style={{ fontSize: 11.5, color: T.textT }}>+{selectedContact.wa_id}</div>}
                   </div>
-                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                  <div style={{ display: 'flex', gap: 6, flexShrink: 0, flexWrap: 'wrap' }}>
+                    <button
+                      onClick={() => messageSelectionMode ? cancelMessageSelection() : setMessageSelectionMode(true)}
+                      disabled={!currentChatMessages.length}
+                      style={{ ...btnStyle('secondary'), opacity: currentChatMessages.length ? 1 : 0.5 }}>
+                      <IcoSelect /> {messageSelectionMode ? 'Cancelar seleção' : 'Selecionar mensagens'}
+                    </button>
                     <button onClick={() => setChatSearchOpen(v => !v)} style={btnStyle('secondary')}><IcoSearch /> Buscar</button>
                     <button title="Baixar backup desta conversa" onClick={() => generateBackup('contact', selectedContact.id, selectedContact.name.replace(/[^a-z0-9]+/gi, '-'))} style={btnStyle('secondary')}><IcoShieldDown /></button>
                     <button onClick={openContactModal} style={btnStyle('secondary')}><IcoEdit /> Editar</button>
                     <button onClick={() => deleteContact(selectedContact)} style={btnStyle('danger')}><IcoTrash /></button>
                   </div>
                 </div>
+
+                {messageSelectionMode && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '9px 20px', borderBottom: `1px solid ${T.border}`, background: T.surface, flexShrink: 0, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 12, color: T.textT, fontWeight: 600 }}>
+                      {selectedMessageIds.size === 1 ? '1 mensagem selecionada' : `${selectedMessageIds.size} mensagens selecionadas`}
+                    </span>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <button onClick={() => setSelectedMessageIds(new Set())} disabled={!selectedMessageIds.size} style={{ ...btnStyle('secondary'), opacity: selectedMessageIds.size ? 1 : 0.5 }}>
+                        Limpar seleção
+                      </button>
+                      <button onClick={generateSelectedMessagesPdf} disabled={!selectedMessageIds.size} style={{ ...btnStyle('primary'), opacity: selectedMessageIds.size ? 1 : 0.5 }}>
+                        Gerar Comprovante de Mensagens
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {chatSearchOpen && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderBottom: `1px solid ${T.border}`, background: T.surface, flexShrink: 0 }}>

@@ -12,6 +12,7 @@ import { T } from '../../contexts/theme';
 import { getAuthUser, SERVER_URL } from '../../contexts/user';
 import { supabase } from './saferSupabase';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { gerarComprovanteMensagens } from '../../shared/gerarComprovanteMensagens';
 import SchatPanel from './SchatPanel';
 import {
   parseWhatsappTxt, parseWhatsappMessages, hashMessage,
@@ -172,6 +173,8 @@ const UnikoSafer = ({ onBack }) => {
   const [loadingChat, setLoadingChat] = useState(false);
   const [chatSearchOpen, setChatSearchOpen] = useState(false);
   const [chatSearchTerm, setChatSearchTerm] = useState('');
+  const [messageSelectionMode, setMessageSelectionMode] = useState(false);
+  const [selectedMessageIds, setSelectedMessageIds] = useState(new Set());
   const [contactModal, setContactModal] = useState(null); // {mode, id, name, phone, notes}
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -349,14 +352,14 @@ const UnikoSafer = ({ onBack }) => {
     // (só as 1000 mais antigas, sem as recentes). Busca em páginas até acabar.
     let data = [], error = null;
     for (let de = 0; ; de += 1000) {
-      const r = await supabase.from('uniko_safer_messages').select('sent_at, sender, text')
+      const r = await supabase.from('uniko_safer_messages').select('id, sent_at, sender, text')
         .eq('contact_id', contactId).order('sent_at').order('id').range(de, de + 999);
       if (r.error) { error = r.error; break; }
       data = data.concat(r.data || []);
       if ((r.data || []).length < 1000) break;
     }
     if (error) { flash('Erro ao carregar mensagens: ' + error.message); setLoadingChat(false); return; }
-    setCurrentChatMessages((data || []).map(r => ({ timestamp: r.sent_at, sender: r.sender, text: r.text })));
+    setCurrentChatMessages((data || []).map(r => ({ id: r.id, timestamp: r.sent_at, sender: r.sender, text: r.text })));
     setLoadingChat(false);
   };
 
@@ -364,7 +367,44 @@ const UnikoSafer = ({ onBack }) => {
     setSelectedContactId(id);
     setChatSearchOpen(false);
     setChatSearchTerm('');
+    setMessageSelectionMode(false);
+    setSelectedMessageIds(new Set());
     loadChatMessages(id);
+  };
+
+  const toggleMessageSelection = (messageId) => {
+    setSelectedMessageIds(previous => {
+      const next = new Set(previous);
+      if (next.has(messageId)) next.delete(messageId);
+      else next.add(messageId);
+      return next;
+    });
+  };
+
+  const cancelMessageSelection = () => {
+    setMessageSelectionMode(false);
+    setSelectedMessageIds(new Set());
+  };
+
+  const generateSelectedMessagesPdf = () => {
+    const messages = currentChatMessages
+      .filter(message => selectedMessageIds.has(message.id) && message.sender !== null)
+      .map(message => ({
+        timestamp: message.timestamp,
+        fromMe: message.sender === 'Você' || message.sender === 'You',
+        sender: message.sender,
+        text: message.text,
+      }));
+    try {
+      gerarComprovanteMensagens({
+        moduleName: 'Uniko Safer',
+        contactName: selectedContact?.name,
+        contactPhone: selectedContact?.phone_number,
+        messages,
+      });
+    } catch (error) {
+      flash(`Erro ao gerar comprovante: ${error.message}`);
+    }
   };
 
   // Abre a conversa já na mensagem mais recente (igual ao WhatsApp de
@@ -381,6 +421,8 @@ const UnikoSafer = ({ onBack }) => {
   // igual clicar num resultado de busca do WhatsApp.
   const openMessageResult = (contactId) => {
     setSelectedContactId(contactId);
+    setMessageSelectionMode(false);
+    setSelectedMessageIds(new Set());
     loadChatMessages(contactId);
     setChatSearchOpen(true);
     setChatSearchTerm(search);
@@ -902,31 +944,54 @@ const UnikoSafer = ({ onBack }) => {
       lastDay = key;
       if (m.sender === null) {
         return (
-          <div key={i}>
+          <div key={m.id || i}>
             {divider && <div style={dividerStyle}>{formatDayLabel(m.timestamp)}</div>}
             <div style={{ alignSelf: 'center', textAlign: 'center', fontSize: 11.5, color: T.textT, padding: '6px 14px', maxWidth: '70%', margin: '0 auto' }}>{m.text}</div>
           </div>
         );
       }
       const fromMe = m.sender === 'Você' || m.sender === 'You';
+      const messageSelected = selectedMessageIds.has(m.id);
       return (
-        <div key={i}>
+        <div key={m.id || i}>
           {divider && <div style={dividerStyle}>{formatDayLabel(m.timestamp)}</div>}
           {/* Linha de largura total + justifyContent (em vez de só alignSelf no
               item) — garante que a mensagem encoste na margem de verdade,
               não fique "flutuando" perto do meio quando a coluna de mensagens
               é bem larga. */}
-          <div style={{ display: 'flex', justifyContent: fromMe ? 'flex-end' : 'flex-start', width: '100%', marginTop: 8 }}>
+          <div
+            onClick={() => messageSelectionMode && toggleMessageSelection(m.id)}
+            onKeyDown={event => {
+              if (messageSelectionMode && (event.key === 'Enter' || event.key === ' ')) {
+                event.preventDefault();
+                toggleMessageSelection(m.id);
+              }
+            }}
+            role={messageSelectionMode ? 'button' : undefined}
+            tabIndex={messageSelectionMode ? 0 : undefined}
+            aria-pressed={messageSelectionMode ? messageSelected : undefined}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: fromMe ? 'flex-end' : 'flex-start', width: '100%', marginTop: 8, gap: 8, cursor: messageSelectionMode ? 'pointer' : 'default' }}>
+            {messageSelectionMode && !fromMe && (
+              <div aria-hidden="true" style={{ width: 18, height: 18, borderRadius: '50%', border: `2px solid ${messageSelected ? T.gold : T.border}`, background: messageSelected ? T.gold : 'transparent', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, flexShrink: 0 }}>
+                {messageSelected ? '✓' : ''}
+              </div>
+            )}
             <div style={{ display: 'flex', flexDirection: 'column', maxWidth: '68%', alignItems: fromMe ? 'flex-end' : 'flex-start' }}>
               {!fromMe && <div style={{ fontSize: 11, fontWeight: 700, color: T.green || T.gold, margin: '0 4px 3px' }}>{m.sender}</div>}
               <div style={{ padding: '8px 12px', borderRadius: 16, fontSize: 13.5, lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
                 background: fromMe ? (T.green || T.gold) : T.surface, color: fromMe ? '#fff' : T.text,
                 border: fromMe ? 'none' : `1px solid ${T.border}`,
-                borderBottomRightRadius: fromMe ? 4 : 16, borderBottomLeftRadius: fromMe ? 16 : 4 }}>
+                borderBottomRightRadius: fromMe ? 4 : 16, borderBottomLeftRadius: fromMe ? 16 : 4,
+                outline: messageSelectionMode && messageSelected ? `2px solid ${T.gold}` : 'none', outlineOffset: 2 }}>
                 {m.text}
               </div>
               <div style={{ fontSize: 10.5, color: T.textT, margin: '3px 4px 0' }}>{formatTime(m.timestamp)}</div>
             </div>
+            {messageSelectionMode && fromMe && (
+              <div aria-hidden="true" style={{ width: 18, height: 18, borderRadius: '50%', border: `2px solid ${messageSelected ? T.gold : T.border}`, background: messageSelected ? T.gold : 'transparent', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, flexShrink: 0 }}>
+                {messageSelected ? '✓' : ''}
+              </div>
+            )}
           </div>
         </div>
       );
@@ -1114,6 +1179,12 @@ const UnikoSafer = ({ onBack }) => {
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexShrink: 0, flexWrap: 'wrap' }}>
+                    <button
+                      onClick={() => messageSelectionMode ? cancelMessageSelection() : setMessageSelectionMode(true)}
+                      disabled={!currentChatMessages.some(message => message.sender !== null)}
+                      style={{ ...btnStyle('secondary'), opacity: currentChatMessages.some(message => message.sender !== null) ? 1 : 0.5 }}>
+                      <IcoSelect /> {messageSelectionMode ? 'Cancelar seleção' : 'Selecionar mensagens'}
+                    </button>
                     <button onClick={() => setChatSearchOpen(v => !v)} style={btnStyle('secondary')}><IcoSearch /> Buscar</button>
                     <button onClick={() => openContactModal('edit')} style={btnStyle('secondary')}><IcoEdit /> Editar</button>
                     <button onClick={() => deleteContact(selectedContact)} style={btnStyle('danger')}><IcoTrash /></button>
@@ -1124,6 +1195,22 @@ const UnikoSafer = ({ onBack }) => {
                       onChange={e => { handleImportFiles(e.target.files); e.target.value = ''; }} />
                   </div>
                 </div>
+
+                {messageSelectionMode && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '9px 20px', borderBottom: `1px solid ${T.border}`, background: T.surface, flexShrink: 0, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 12, color: T.textT, fontWeight: 600 }}>
+                      {selectedMessageIds.size === 1 ? '1 mensagem selecionada' : `${selectedMessageIds.size} mensagens selecionadas`}
+                    </span>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <button onClick={() => setSelectedMessageIds(new Set())} disabled={!selectedMessageIds.size} style={{ ...btnStyle('secondary'), opacity: selectedMessageIds.size ? 1 : 0.5 }}>
+                        Limpar seleção
+                      </button>
+                      <button onClick={generateSelectedMessagesPdf} disabled={!selectedMessageIds.size} style={{ ...btnStyle('primary'), opacity: selectedMessageIds.size ? 1 : 0.5 }}>
+                        Gerar Comprovante de Mensagens
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {chatSearchOpen && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderBottom: `1px solid ${T.border}`, background: T.surface, flexShrink: 0 }}>

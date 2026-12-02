@@ -5,6 +5,9 @@ metadata:
   type: project
 ---
 
+## Comprovante de mensagens
+No chat do Uniko WhatsApp, é possível selecionar mensagens enviadas e recebidas e gerar um PDF organizado por remetente, data e horário. A geração é local no navegador e não altera as mensagens salvas nem exige SQL ou deploy no servidor.
+
 **Não confundir com o Uniko Safer** ([[uniko-safer-7beneficios]]): o Uniko Security (`src/modules/uniko-security/`, servidor `crescent-hub-server/whatsappCloudApi.js`) usa a **WhatsApp Cloud API oficial via Dualhook** (Coexistence), sem robô de navegador e sem QR Code. O usuário chamou de "uniko security (whatsapp)"; o nome exibido hoje é "Uniko WhatsApp". Na 1ª tentativa implementei multi-sessão no Safer por engano — foi revertida (commits de revert em ambos os repos).
 
 **Estado em 02/out/2026 (sexta):**
