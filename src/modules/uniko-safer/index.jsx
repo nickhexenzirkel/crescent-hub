@@ -42,7 +42,10 @@ const initials = (name) => (name || '').trim().split(/\s+/).slice(0, 2).map(p =>
 const formatTime = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 const formatDayLabel = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }); };
 const formatDateShort = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR'); };
-const dayKey = (iso) => iso.slice(0, 10);
+const dayKey = (iso) => {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
 
 // Recorta um trecho em volta da primeira ocorrência do termo (pra não jogar
 // a mensagem inteira na lista de resultados, igual a busca global do
@@ -173,6 +176,7 @@ const UnikoSafer = ({ onBack }) => {
   const [loadingChat, setLoadingChat] = useState(false);
   const [chatSearchOpen, setChatSearchOpen] = useState(false);
   const [chatSearchTerm, setChatSearchTerm] = useState('');
+  const [chatDateFilter, setChatDateFilter] = useState('');
   const [messageSelectionMode, setMessageSelectionMode] = useState(false);
   const [selectedMessageIds, setSelectedMessageIds] = useState(new Set());
   const [contactModal, setContactModal] = useState(null); // {mode, id, name, phone, notes}
@@ -367,6 +371,7 @@ const UnikoSafer = ({ onBack }) => {
     setSelectedContactId(id);
     setChatSearchOpen(false);
     setChatSearchTerm('');
+    setChatDateFilter('');
     setMessageSelectionMode(false);
     setSelectedMessageIds(new Set());
     loadChatMessages(id);
@@ -425,6 +430,7 @@ const UnikoSafer = ({ onBack }) => {
     loadChatMessages(contactId);
     setChatSearchOpen(true);
     setChatSearchTerm(search);
+    setChatDateFilter('');
   };
 
   const selectedContact = contacts.find(c => c.id === selectedContactId) || null;
@@ -922,7 +928,11 @@ const UnikoSafer = ({ onBack }) => {
 
   // ── Render: mensagens do chat ────────────────────────────────────────
   const term = chatSearchTerm.trim().toLowerCase();
-  const visibleMessages = term ? currentChatMessages.filter(m => m.text.toLowerCase().includes(term)) : currentChatMessages;
+  const visibleMessages = currentChatMessages.filter(message => {
+    const matchesText = !term || message.text.toLowerCase().includes(term);
+    const matchesDate = !chatDateFilter || dayKey(message.timestamp) === chatDateFilter;
+    return matchesText && matchesDate;
+  });
 
   const renderChat = () => {
     if (loadingChat) return <div style={{ padding: 40, textAlign: 'center', color: T.textT, fontSize: 13 }}>Carregando conversa…</div>;
@@ -933,8 +943,8 @@ const UnikoSafer = ({ onBack }) => {
         </div>
       );
     }
-    if (term && visibleMessages.length === 0) {
-      return <div style={{ alignSelf: 'center', textAlign: 'center', color: T.textT, fontSize: 12.5, padding: '20px 0' }}>Nenhuma mensagem encontrada.</div>;
+    if ((term || chatDateFilter) && visibleMessages.length === 0) {
+      return <div style={{ alignSelf: 'center', textAlign: 'center', color: T.textT, fontSize: 12.5, padding: '20px 0' }}>Nenhuma mensagem encontrada para os filtros aplicados.</div>;
     }
     let lastDay = null;
     return visibleMessages.map((m, i) => {
@@ -1184,7 +1194,13 @@ const UnikoSafer = ({ onBack }) => {
                       style={{ ...btnStyle('secondary'), opacity: currentChatMessages.some(message => message.sender !== null) ? 1 : 0.5 }}>
                       <IcoSelect /> {messageSelectionMode ? 'Cancelar seleção' : 'Selecionar mensagens'}
                     </button>
-                    <button onClick={() => setChatSearchOpen(v => !v)} style={btnStyle('secondary')}><IcoSearch /> Buscar</button>
+                    <button onClick={() => {
+                      if (chatSearchOpen) {
+                        setChatSearchOpen(false);
+                        setChatSearchTerm('');
+                        setChatDateFilter('');
+                      } else setChatSearchOpen(true);
+                    }} style={btnStyle('secondary')}><IcoSearch /> Buscar</button>
                     <button onClick={() => openContactModal('edit')} style={btnStyle('secondary')}><IcoEdit /> Editar</button>
                     <button onClick={() => deleteContact(selectedContact)} style={btnStyle('danger')}><IcoTrash /></button>
                     <button onClick={() => fileInputRef.current?.click()} disabled={importingContact} style={{ ...btnStyle('primary'), opacity: importingContact ? 0.6 : 1 }}>
@@ -1212,11 +1228,24 @@ const UnikoSafer = ({ onBack }) => {
                 )}
 
                 {chatSearchOpen && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderBottom: `1px solid ${T.border}`, background: T.surface, flexShrink: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderBottom: `1px solid ${T.border}`, background: T.surface, flexShrink: 0, flexWrap: 'wrap' }}>
                     <input autoFocus value={chatSearchTerm} onChange={e => setChatSearchTerm(e.target.value)} placeholder="Buscar na conversa"
-                      style={{ flex: 1, padding: '8px 12px', borderRadius: 10, border: `1px solid ${T.border}`, background: T.page, color: T.text, fontSize: 13, outline: 'none', fontFamily: 'var(--font-body)' }} />
-                    {term && <span style={{ fontSize: 11.5, color: T.textT, flexShrink: 0 }}>{visibleMessages.length} resultado{visibleMessages.length === 1 ? '' : 's'}</span>}
-                    <button onClick={() => { setChatSearchOpen(false); setChatSearchTerm(''); }} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: T.textT, display: 'flex' }}><IcoClose /></button>
+                      style={{ flex: 1, minWidth: 140, padding: '8px 12px', borderRadius: 10, border: `1px solid ${T.border}`, background: T.page, color: T.text, fontSize: 13, outline: 'none', fontFamily: 'var(--font-body)' }} />
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: T.textT, fontSize: 11.5, whiteSpace: 'nowrap' }}>
+                      Data
+                      <input type="date" aria-label="Filtrar mensagens por data" title="Filtrar mensagens por data" value={chatDateFilter}
+                        onChange={e => setChatDateFilter(e.target.value)}
+                        style={{ padding: '7px 8px', borderRadius: 9, border: `1px solid ${T.border}`, background: T.page, color: T.text, fontSize: 12, fontFamily: 'var(--font-body)' }} />
+                    </label>
+                    {chatDateFilter && (
+                      <button onClick={() => setChatDateFilter('')} style={btnStyle('secondary')}>Limpar data</button>
+                    )}
+                    {(term || chatDateFilter) && (
+                      <span style={{ fontSize: 11.5, color: T.textT, flexShrink: 0 }}>
+                        {visibleMessages.length} {visibleMessages.length === 1 ? 'mensagem encontrada' : 'mensagens encontradas'}
+                      </span>
+                    )}
+                    <button onClick={() => { setChatSearchOpen(false); setChatSearchTerm(''); setChatDateFilter(''); }} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: T.textT, display: 'flex' }}><IcoClose /></button>
                   </div>
                 )}
 
