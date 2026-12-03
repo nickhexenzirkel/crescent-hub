@@ -3,22 +3,28 @@ import { T } from '../../../contexts/theme';
 import { StarDivider } from '../../../shared/components';
 import { StellarHero } from '../StellarHero';
 import {
-  lerNota, gerarEusebio, gerarPiaui, gerarAquiraz, formatarReais, periodoCurto, dataBr,
+  lerNota, gerarEusebio, gerarPiaui, gerarAquiraz, gerarDetran, formatarReais, periodoCurto, dataBr,
   TIPOS_PIAUI, tipoPadraoPiaui, faltaNoModelo,
 } from '../oficioEmissao';
 
 /* ═══════════════════════════════════════════════════════════════
    OFÍCIO DE EMISSÃO — a "Solicitação de Pagamento" do Uniko Detetive,
-   agora no navegador. Arraste as notas fiscais (NFS-e em PDF) e cada uma
-   vira um documento pronto pra assinar, em um de três modelos:
+   agora no navegador. Arraste as notas fiscais (NFS-e em PDF) e gere o documento
+   no modelo escolhido:
      • Eusébio            — o ofício atual (papel timbrado, contrato + objeto)
      • Juazeiro do Piauí  — Requerimento de Pagamento (secretaria, tipo, vencimento)
      • Câmara de Aquiraz  — Relatório de Execução dos Serviços (inclui transações)
+     • DETRAN             — Comunicação de emissão com duas notas fiscais
    A lógica de leitura/geração fica em ../oficioEmissao.js.
 ═══════════════════════════════════════════════════════════════ */
 
 const LS = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
 const LSset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sem storage */ } };
+const limparGeradosDetran = (rs) => rs.map((r) => (
+  r.gerado?.modelo === 'detran' || r.incluidaNoGerado
+    ? { ...r, gerado: r.gerado?.modelo === 'detran' ? null : r.gerado, incluidaNoGerado: false }
+    : r
+));
 
 const OBJETO_PADRAO =
   'a prestação de serviços de operação de sistema informatizado e integrado com utilização de cartões magnéticos ' +
@@ -29,6 +35,7 @@ const MODELOS = [
   { id: 'eusebio', titulo: 'Modelo Eusébio', sub: 'O ofício de sempre: papel timbrado 7SERV, rúbrica, contrato e objeto do contrato.' },
   { id: 'piaui', titulo: 'Modelo Juazeiro do Piauí', sub: 'Requerimento de Pagamento: secretaria, tipo de faturamento, período e vencimento.' },
   { id: 'aquiraz', titulo: 'Modelo Câmara de Aquiraz', sub: 'Relatório de Execução dos Serviços com papel timbrado 7SERV, período, valor das operações e quantidade de transações.' },
+  { id: 'detran', titulo: 'Modelo DETRAN', sub: 'Comunicação de emissão de duas notas fiscais, com papel timbrado 7SERV.' },
 ];
 
 const I = (p) => (
@@ -92,7 +99,7 @@ export const TabOficioEmissao = () => {
     const pdfs = [...files].filter((f) => f.name.toLowerCase().endsWith('.pdf'));
     if (!pdfs.length) return;
     const novos = pdfs.map((file) => ({ id: ++seq, file, nome: file.name, estado: 'lendo' }));
-    setRows((rs) => [...rs, ...novos]);
+    setRows((rs) => [...limparGeradosDetran(rs), ...novos]);
     for (const r of novos) {
       try {
         const d = await lerNota(r.file);
@@ -106,12 +113,15 @@ export const TabOficioEmissao = () => {
     }
   }, []);
 
+  const valorBrutoNota = (r) => modelo === 'detran' ? r.valorReembolso : r.valorBruto;
+
   /* O que falta pra gerar cada nota, no modelo escolhido. */
   const pendencia = (r) => {
     if (r.estado !== 'ok') return null;
     const quantidadeTransacoes = /^\d+$/.test(r.quantidadeTransacoesSel || '') ? Number(r.quantidadeTransacoesSel) : null;
     const falta = faltaNoModelo({
       ...r,
+      valorBruto: valorBrutoNota(r),
       dataEmissao: r.dataEmissaoSel,
       quantidadeTransacoes,
     }, modelo);
@@ -122,11 +132,16 @@ export const TabOficioEmissao = () => {
     }
     return null;
   };
-  const prontas = rows.filter((r) => r.estado === 'ok' && !pendencia(r));
+  const notasProntas = rows.filter((r) => r.estado === 'ok' && !pendencia(r));
+  const prontas = modelo === 'detran'
+    ? rows.length === 2 && notasProntas.length === 2 ? rows : []
+    : notasProntas;
   const textoOk = modelo !== 'eusebio' || (contrato.trim() && objeto.trim());
   const podeGerar = !busy && prontas.length > 0 && textoOk;
 
-  const nomeArquivo = (r) => (modelo === 'piaui'
+  const nomeArquivo = (r) => (modelo === 'detran'
+    ? 'OFÍCIO - COMUNICAÇÃO DE EMISSÃO DE NOTAS FISCAIS.pdf'
+    : modelo === 'piaui'
     ? `REQUERIMENTO DE PAGAMENTO - NF ${r.numero}.pdf`
     : modelo === 'aquiraz' ? `RELATORIO DE EXECUCAO DOS SERVICOS - NF ${r.numero}.pdf` : `OFÍCIO - NF ${r.numero}.pdf`);
   const dadosAquiraz = (r, incluirAssinatura = false) => ({
@@ -139,6 +154,7 @@ export const TabOficioEmissao = () => {
     incluirAssinatura,
   });
   const gerarDocumento = (r, assinar = false) => {
+    if (modelo === 'detran') throw new Error('O modelo DETRAN gera um único ofício para duas notas fiscais.');
     if (modelo === 'piaui') {
       return gerarPiaui({
         numeroNota: r.numero,
@@ -161,18 +177,30 @@ export const TabOficioEmissao = () => {
       objeto: objeto.trim().replace(/\s+/g, ' ').replace(/[.,;]+$/, ''),
     });
   };
-  const podeAssinarTodas = !busy && textoOk && rows.length > 0
+  const podeAssinarTodas = modelo !== 'detran' && !busy && textoOk && rows.length > 0
     && rows.every((r) => r.estado === 'ok' && !pendencia(r));
 
   const gerar = async () => {
     setBusy(true); setErro('');
     try {
-      for (const r of prontas) {
-        try {
-          const bytes = await gerarDocumento(r);
-          patch(r.id, { gerado: { blob: new Blob([bytes], { type: 'application/pdf' }), nome: nomeArquivo(r), modelo } });
-        } catch (e) {
-          patch(r.id, { gerado: null, erroGerar: e?.message || 'falha ao gerar' });
+      if (modelo === 'detran') {
+        const bytes = await gerarDetran({
+          notas: prontas.map((r) => ({ numero: r.numero, valorBruto: valorBrutoNota(r) })),
+        });
+        patch(prontas[0].id, {
+          gerado: { blob: new Blob([bytes], { type: 'application/pdf' }), nome: nomeArquivo(), modelo },
+          incluidaNoGerado: false,
+          erroGerar: null,
+        });
+        patch(prontas[1].id, { gerado: null, incluidaNoGerado: true, erroGerar: null });
+      } else {
+        for (const r of prontas) {
+          try {
+            const bytes = await gerarDocumento(r);
+            patch(r.id, { gerado: { blob: new Blob([bytes], { type: 'application/pdf' }), nome: nomeArquivo(r), modelo } });
+          } catch (e) {
+            patch(r.id, { gerado: null, erroGerar: e?.message || 'falha ao gerar' });
+          }
         }
       }
     } catch (e) { setErro(e?.message || 'Não foi possível gerar os ofícios.'); }
@@ -205,7 +233,8 @@ export const TabOficioEmissao = () => {
           usados.add(nome);
           zip.file(nome, blob);
         });
-        const nomeZip = modelo === 'aquiraz' ? 'Relatórios de Aquiraz assinados.zip'
+        const nomeZip = modelo === 'detran' ? 'Ofício de emissão assinado.zip'
+          : modelo === 'aquiraz' ? 'Relatórios de Aquiraz assinados.zip'
           : modelo === 'piaui' ? 'Requerimentos assinados.zip' : 'Ofícios assinados.zip';
         salvar(await zip.generateAsync({ type: 'blob' }), nomeZip);
       }
@@ -233,7 +262,7 @@ export const TabOficioEmissao = () => {
       while (usados.has(nome)) nome = r.gerado.nome.replace(/\.pdf$/, ` (${n++}).pdf`);
       usados.add(nome); zip.file(nome, r.gerado.blob);
     }
-    salvar(await zip.generateAsync({ type: 'blob' }), modelo === 'piaui' ? 'Requerimentos de pagamento.zip' : modelo === 'aquiraz' ? 'Relatórios de execução.zip' : 'Ofícios.zip');
+    salvar(await zip.generateAsync({ type: 'blob' }), modelo === 'detran' ? 'Ofício de emissão.zip' : modelo === 'piaui' ? 'Requerimentos de pagamento.zip' : modelo === 'aquiraz' ? 'Relatórios de execução.zip' : 'Ofícios.zip');
   };
 
   const resumo = useMemo(() => {
@@ -248,6 +277,8 @@ export const TabOficioEmissao = () => {
     const pend = pendencia(r);
     if (pend) return <span style={{ color: '#C98A1B' }}>{pend}</span>;
     if (r.erroGerar) return <span style={{ color: T.danger }}>{r.erroGerar}</span>;
+    if (modelo === 'detran' && r.incluidaNoGerado) return <span style={{ color: '#1A9C70', fontWeight: 600 }}>Incluída no ofício</span>;
+    if (modelo === 'detran' && rows.length !== 2) return <span style={{ color: '#C98A1B' }}>Este modelo exige exatamente duas notas.</span>;
     if (r.gerado?.modelo === modelo) return <span style={{ color: '#1A9C70', fontWeight: 600 }}>✓ Gerado</span>;
     return <span style={{ color: T.textT }}>Pronta pra gerar</span>;
   };
@@ -312,7 +343,9 @@ export const TabOficioEmissao = () => {
             {rows.length ? `${rows.length} nota(s) na lista — arraste ou clique pra adicionar mais` : 'Arraste aqui os PDFs das notas fiscais'}
           </div>
           <div style={{ fontSize: 12.5, color: T.textT, marginTop: 5 }}>
-            Pode ser uma nota ou a remessa inteira. Da nota saem o número da NFS-e, o período faturado e o valor (bruto no Eusébio; no Piauí, o bruto e o VALOR LÍQUIDO A RECEBER DO CLIENTE).
+            {modelo === 'detran'
+              ? 'Envie exatamente duas NFS-e em PDF. O número e o valor bruto de cada nota serão preenchidos no mesmo ofício.'
+              : 'Pode ser uma nota ou a remessa inteira. Da nota saem o número da NFS-e, o período faturado e o valor (bruto no Eusébio; no Piauí, o bruto e o VALOR LÍQUIDO A RECEBER DO CLIENTE).'}
           </div>
         </div>
 
@@ -321,7 +354,9 @@ export const TabOficioEmissao = () => {
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: modelo === 'piaui' ? 960 : modelo === 'aquiraz' ? 850 : 640 }}>
               <thead>
                 <tr style={{ textAlign: 'left' }}>
-                  {(modelo === 'aquiraz'
+                  {(modelo === 'detran'
+                    ? ['Nota', 'Valor bruto', 'Situação', '']
+                    : modelo === 'aquiraz'
                     ? ['Nota', 'Período', 'Valor das operações', 'Emissão', 'Transações', 'Situação', '']
                     : ['Nota', modelo === 'piaui' ? 'Período' : 'Mês', 'Valor bruto',
                       ...(modelo === 'piaui' ? ['Valor líquido', 'Secretaria', 'Tipo', 'Vencimento'] : []), 'Situação', '']).map((h) => (
@@ -336,8 +371,8 @@ export const TabOficioEmissao = () => {
                     <tr key={r.id}>
                       <td style={cell} title={r.nome}><b>{r.numero || '—'}</b>
                         <div style={{ fontSize: 11, color: T.textT, maxWidth: 150, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.nome}</div></td>
-                      <td style={{ ...cell, fontSize: 12.5 }}>{lida ? (modelo === 'piaui' || modelo === 'aquiraz' ? periodoCurto(r.periodo) : r.mesReferencia) || '—' : '—'}</td>
-                      <td style={{ ...cell, fontSize: 12.5, whiteSpace: 'nowrap' }}>{(() => { const v = r.valorBruto; return lida && v != null ? `R$ ${formatarReais(v)}` : '—'; })()}</td>
+                      {modelo !== 'detran' && <td style={{ ...cell, fontSize: 12.5 }}>{lida ? (modelo === 'piaui' || modelo === 'aquiraz' ? periodoCurto(r.periodo) : r.mesReferencia) || '—' : '—'}</td>}
+                      <td style={{ ...cell, fontSize: 12.5, whiteSpace: 'nowrap' }}>{(() => { const v = valorBrutoNota(r); return lida && v != null ? `R$ ${formatarReais(v)}` : '—'; })()}</td>
                       {modelo === 'aquiraz' && (
                         <>
                           <td style={{ ...cell, minWidth: 140 }}>
@@ -375,7 +410,7 @@ export const TabOficioEmissao = () => {
                             </button>
                           </>
                         )}
-                        <button style={{ ...btnGhost, padding: '6px 9px', marginLeft: 6, border: 'none' }} title="Tirar da lista" onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}>✕</button>
+                        <button style={{ ...btnGhost, padding: '6px 9px', marginLeft: 6, border: 'none' }} title="Tirar da lista" onClick={() => setRows((rs) => limparGeradosDetran(rs.filter((x) => x.id !== r.id)))}>✕</button>
                       </td>
                     </tr>
                   );
@@ -420,9 +455,13 @@ export const TabOficioEmissao = () => {
             <Toggle on={comRubrica} onChange={setComRubrica} label="Incluir a rúbrica do Cleanderson"
               sub="O modelo não traz assinatura. Ligue pra já sair com a rúbrica acima do nome; desligado, dá pra assinar depois na Assinatura Automática." />
           </div>
-        ) : (
+        ) : modelo === 'aquiraz' ? (
           <div style={{ fontSize: 13, color: T.textT, lineHeight: 1.55 }}>
             O modelo de Aquiraz usa o papel timbrado da 7SERV. O período, a competência, a data da nota e o valor são lidos do PDF; a quantidade de transações é buscada no relatório de consumo, inclusive nas páginas seguintes. Confira e ajuste a data ou a quantidade na tabela se necessário. O botão único no fim da página gera e assina automaticamente todas as notas válidas da lista.
+          </div>
+        ) : (
+          <div style={{ fontSize: 13, color: T.textT, lineHeight: 1.55 }}>
+            O destinatário é fixo: DETRAN - DEPARTAMENTO ESTADUAL DE TRÂNSITO DO CEARÁ. O valor bruto é lido do campo “REEMBOLSO DE SERVIÇOS DE ABAST”, sem descontar o desconto do cliente. O modelo usa o papel timbrado e a rúbrica de Cleanderson do modelo Eusébio.
           </div>
         )}
 
@@ -439,7 +478,7 @@ export const TabOficioEmissao = () => {
             boxShadow: podeGerar ? btnPrimary.boxShadow : 'none', border: podeGerar ? 'none' : `1px solid ${T.border}`,
             cursor: podeGerar ? 'pointer' : 'not-allowed',
           }}>
-            {busy ? 'Gerando…' : <><I><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></I> {modelo === 'piaui' ? 'Gerar requerimentos' : modelo === 'aquiraz' ? 'Gerar relatórios' : 'Gerar ofícios'}</>}
+            {busy ? 'Gerando…' : <><I><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></I> {modelo === 'detran' ? 'Gerar ofício de emissão' : modelo === 'piaui' ? 'Gerar requerimentos' : modelo === 'aquiraz' ? 'Gerar relatórios' : 'Gerar ofícios'}</>}
           </button>
           {geradas.length > 0 && (
             <button onClick={baixarTodos} style={btnGhost}>
@@ -450,11 +489,12 @@ export const TabOficioEmissao = () => {
           {!podeGerar && !busy && (
             <span style={{ fontSize: 12.5, color: T.textT }}>
               {rows.length === 0 ? 'Arraste as notas fiscais para começar.'
-                : !textoOk ? (!contrato.trim() ? 'Informe o número do contrato com o cliente.' : 'Informe o objeto do contrato.')
-                  : prontas.length === 0 ? 'Nenhuma nota pronta — veja a coluna Situação.' : ''}
+                : modelo === 'detran' && rows.length !== 2 ? 'O modelo DETRAN exige exatamente duas notas fiscais.'
+                  : !textoOk ? (!contrato.trim() ? 'Informe o número do contrato com o cliente.' : 'Informe o objeto do contrato.')
+                    : prontas.length === 0 ? 'Nenhuma nota pronta — veja a coluna Situação.' : ''}
             </span>
           )}
-          {rows.length > 0 && (
+          {rows.length > 0 && modelo !== 'detran' && (
             <button
               onClick={assinarTodas}
               disabled={!podeAssinarTodas}

@@ -231,6 +231,8 @@ export const faltaNoModelo = (nota, modelo) => {
     if (!nota.competencia && !nota.mesReferencia) f.push('Não achei a competência da nota.');
     if (!nota.dataEmissao) f.push('Não achei a data de emissão da nota.');
     if (nota.quantidadeTransacoes == null) f.push('Não achei a quantidade de transações no relatório de consumo.');
+  } else if (modelo === 'detran') {
+    if (nota.valorReembolso == null) f.push('Não achei o valor de REEMBOLSO DE SERVIÇOS DE ABAST na discriminação.');
   } else {
     if (nota.valorBruto == null) f.push('Não achei o valor bruto na discriminação.');
     if (!nota.mesReferencia) f.push('Não achei o período faturado, então não sei o mês.');
@@ -283,6 +285,8 @@ export const lerNota = async (arquivo) => {
       if (l) secretaria = l;
     }
 
+    const mReembolsoAbast = /REEMBOLSO\s+DE\s+SERVICOS\s+DE\s+ABAST\w*\s*:?\s*R\$\s*([\d.,]+)/.exec(norm);
+    const valorReembolso = mReembolsoAbast ? parseMoedaBr(mReembolsoAbast[1]) : null;
     const mReemb = new RegExp(`(?:${TOTAL.source})[^:]*:?\\s*R\\$\\s*([\\d.,]+)`).exec(norm);
     const reembolso = mReemb ? parseMoedaBr(mReemb[1]) : null;
     const mLiq = /VALOR\s+LIQUIDO\s+A\s+RECEBER\s+DO\s+CLIENTE\s*:?\s*R\$\s*([\d.,]+)/.exec(norm);
@@ -303,7 +307,7 @@ export const lerNota = async (arquivo) => {
     return {
       status: problemas.length ? 'incompleto' : 'ok', problemas,
       numero, periodo, mesReferencia, competencia: competencia || mesReferencia, dataEmissao, quantidadeTransacoes,
-      valorBruto, valorLiquido: liquido, valorLiquidoNfse, irRetido,
+      valorBruto, valorReembolso, valorLiquido: liquido, valorLiquidoNfse, irRetido,
       cnpjTomador: extractCnpjTomador(textoCompleto),
       tipo: extractTipo(texto, nome),
       secretaria: limparSecretaria(secretaria),
@@ -407,6 +411,7 @@ const abrirDoc = async (titulo) => {
   doc.setProducer('Uniko — Oficina Estelar');
   const f = {
     times: await doc.embedFont(StandardFonts.TimesRoman),
+    timesB: await doc.embedFont(StandardFonts.TimesRomanBold),
     helv: await doc.embedFont(StandardFonts.Helvetica),
     helvB: await doc.embedFont(StandardFonts.HelveticaBold),
     openSans: await doc.embedFont(await baixar(openSansUrl), { subset: true }),
@@ -419,12 +424,7 @@ const abrirDoc = async (titulo) => {
 const AZUL = rgb(0x13 / 255, 0x47 / 255, 0x5b / 255);
 const VERDE = rgb(0x07 / 255, 0x85 / 255, 0x6a / 255);
 
-export const gerarEusebio = async ({ mesReferencia, numeroNota, valorBruto, contrato, objeto }) => {
-  const { doc, f, logo } = await abrirDoc(`Ofício - Solicitação de pagamento - NF ${numeroNota}`);
-  const rubrica = await doc.embedPng(await baixar(rubricaUrl));
-  const p = doc.addPage([595.4, 841.8]);
-  const CORPO = { x: 36, largura: 523.6, primeiraLinha: 528.92, entrelinha: 20.7, size: 12 };
-
+const desenharPapelTimbradoEusebio = (p, logo, f) => {
   // Marca d'água, cabeçalho (faixa azul + quadrado verde + logo) e rodapé.
   p.drawImage(logo, { x: 189.6, y: 28.2, width: 573.05, height: 386.95 });
   p.drawRectangle({ x: 0.6, y: 766.8, width: 593.4, height: 74.4, color: AZUL });
@@ -432,16 +432,24 @@ export const gerarEusebio = async ({ mesReferencia, numeroNota, valorBruto, cont
   p.drawImage(logo, { x: 24.6, y: 736.2, width: 139.8, height: 100.2 });
   p.drawText('BENEFÍCIOS', { x: 363.52, y: 789.6, size: 36, font: f.openSans, color: BRANCO });
   p.drawRectangle({ x: 0.6, y: -0.62, width: 593.4, height: 49.2, color: AZUL });
-  const RODAPE = [
+  const rodape = [
     'Rua/Street: Av. Washington Soares, Nº 3663 – Edson Queiroz – Sala/Living Room: 1416 – Torre II – CEP/ZIP Code: 60.811 - 341 –',
     'Cidade/City: Fortaleza – Estado/State: Ceará - Brazil – Fone/Phone: +55 (85) 99277-2566 – contato@7servbeneficios.com.br',
   ];
-  RODAPE.forEach((l, i) => {
-    // A Calibri do modelo é mais estreita que a Helvetica: encolhe só o que passar da página.
-    const w = larg(f.helv, seguro(f.helv, l), 10);
-    const alvo = Math.min(w, 566);
-    linhaAjustada(p, l, 299.3 - alvo / 2, i === 0 ? 28.425 : 15.225, alvo, f.helv, 10, BRANCO);
+  rodape.forEach((linha, i) => {
+    const largura = larg(f.helv, seguro(f.helv, linha), 10);
+    const alvo = Math.min(largura, 566);
+    linhaAjustada(p, linha, 299.3 - alvo / 2, i === 0 ? 28.425 : 15.225, alvo, f.helv, 10, BRANCO);
   });
+};
+
+export const gerarEusebio = async ({ mesReferencia, numeroNota, valorBruto, contrato, objeto }) => {
+  const { doc, f, logo } = await abrirDoc(`Ofício - Solicitação de pagamento - NF ${numeroNota}`);
+  const rubrica = await doc.embedPng(await baixar(rubricaUrl));
+  const p = doc.addPage([595.4, 841.8]);
+  const CORPO = { x: 36, largura: 523.6, primeiraLinha: 528.92, entrelinha: 20.7, size: 12 };
+
+  desenharPapelTimbradoEusebio(p, logo, f);
 
   // Rúbrica e bloco de identificação.
   const rw = 160.8, rh = rw * (rubrica.height / rubrica.width);
@@ -461,6 +469,68 @@ export const gerarEusebio = async ({ mesReferencia, numeroNota, valorBruto, cont
   return doc.save();
 };
 
+export const gerarDetran = async ({ notas }) => {
+  if (notas?.length !== 2 || notas.some((nota) => !nota.numero || !Number.isFinite(nota.valorBruto))) {
+    throw new Error('O modelo exige exatamente duas notas fiscais com número e valor bruto identificados.');
+  }
+
+  const titulo = 'OFÍCIO – COMUNICAÇÃO DE EMISSÃO DE NOTAS FISCAIS';
+  const { doc, f, logo } = await abrirDoc(titulo);
+  const p = doc.addPage([595.4, 841.8]);
+  desenharPapelTimbradoEusebio(p, logo, f);
+
+  const x = 48, largura = 499, alturaPagina = 841.8, entrelinha = 16.5, tamanho = 12;
+  const B = (t) => ({ t, f: f.timesB, c: PRETO });
+  const R = (t) => ({ t, f: f.times, c: PRETO });
+  const tituloLargura = larg(f.timesB, titulo, 14);
+  p.drawText(seguro(f.timesB, titulo), {
+    x: (595.4 - tituloLargura) / 2, y: alturaPagina - 165, size: 14, font: f.timesB, color: PRETO,
+  });
+
+  let topoAtual = 208;
+  const linhaTexto = (segs, espaco = 7) => {
+    const y = alturaPagina - topoAtual;
+    const fim = paragrafo(p, segs, {
+      x, y, largura, entrelinha, size: tamanho, justificar: false,
+    });
+    const linhas = Math.round((y - fim) / entrelinha) + 1;
+    topoAtual += linhas * entrelinha + espaco;
+  };
+
+  linhaTexto([B('DETRAN - DEPARTAMENTO ESTADUAL DE TRÂNSITO DO CEARÁ')], 16);
+  linhaTexto([B('ASSUNTO: Comunicação de emissão de Notas Fiscais')], 15);
+  linhaTexto([R('Prezados(as),')], 14);
+  linhaTexto([R('A empresa 7SERV GESTÃO DE BENEFÍCIOS LTDA, inscrita no CNPJ sob o nº 13.858.769/0001-97, vem, por meio deste, comunicar a emissão das Notas Fiscais referentes aos serviços prestados a este Departamento.')], 12);
+  linhaTexto([R('Para fins de registro e conferência, apresentamos abaixo a identificação e os respectivos valores das notas fiscais emitidas:')], 12);
+  linhaTexto([B('DISCRIMINAÇÃO DAS NOTAS FISCAIS')], 8);
+
+  notas.forEach((nota) => {
+    linhaTexto([B(`- Nota Fiscal nº: ${nota.numero}`)], 4);
+    linhaTexto([B(`Valor bruto: R$ ${formatarReais(nota.valorBruto)}`)], 8);
+  });
+
+  const valorTotal = Math.round(notas.reduce((soma, nota) => soma + Math.round(nota.valorBruto * 100), 0)) / 100;
+  linhaTexto([B(`VALOR BRUTO TOTAL: R$ ${formatarReais(valorTotal)}`)], 9);
+  linhaTexto([R('O valor bruto total corresponde à soma dos valores das duas Notas Fiscais mencionadas acima.')], 12);
+  linhaTexto([R('Sem mais para o momento, colocamo-nos à disposição para quaisquer esclarecimentos que se façam necessários.')], 12);
+  linhaTexto([R('Atenciosamente,')], 15);
+  linhaTexto([B(`Fortaleza/CE, ${dataLongaHojeFortaleza()}.`)], 13);
+
+  const rubrica = await doc.embedPng(await baixar(rubricaUrl));
+  const larguraRubrica = 160.8;
+  const alturaRubrica = larguraRubrica * (rubrica.height / rubrica.width);
+  p.drawImage(rubrica, {
+    x: 36.6, y: alturaPagina - topoAtual - alturaRubrica, width: larguraRubrica, height: alturaRubrica,
+  });
+  topoAtual += alturaRubrica + 12;
+
+  linhaTexto([B(SIGNATARIO.nome.toUpperCase())], 3);
+  linhaTexto([B('7SERV GESTÃO DE BENEFÍCIOS LTDA')], 3);
+  linhaTexto([B('CNPJ: 13.858.769/0001-97')], 0);
+
+  return doc.save();
+};
+
 /* ─── Modelo JUAZEIRO DO PIAUÍ (Requerimento de Pagamento) ─── */
 const PAG_PIAUI = [595.6, 842];
 const topo = (yTopo) => PAG_PIAUI[1] - yTopo; // coordenada "de cima pra baixo" (a do PDF do Word) → pdf-lib
@@ -477,6 +547,14 @@ export const tipoPadraoPiaui = (tipo) => (tipo === 'MANUTENÇÃO' ? 'Manutençã
 
 /** "2026-09-30" (campo de data) → "30/09/2026". */
 export const dataBr = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+
+const dataLongaHojeFortaleza = () => {
+  const partes = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Fortaleza', day: '2-digit', month: 'long', year: 'numeric',
+  }).formatToParts(new Date());
+  const valor = (tipo) => partes.find((parte) => parte.type === tipo)?.value || '';
+  return `${valor('day')} de ${valor('month')} de ${valor('year')}`;
+};
 
 export const gerarPiaui = async ({ numeroNota, secretaria, valorBruto, valorLiquido, irRetido, tipo, periodo, vencimento, comRubrica = false }) => {
   const { doc, f, logo } = await abrirDoc(`Requerimento de Pagamento - NF ${numeroNota}`);
@@ -558,11 +636,7 @@ const periodoExtenso = (periodo) => {
 };
 
 const dataRelatorioHoje = () => {
-  const partes = new Intl.DateTimeFormat('pt-BR', {
-    timeZone: 'America/Fortaleza', day: '2-digit', month: 'long', year: 'numeric',
-  }).formatToParts(new Date());
-  const valor = (tipo) => partes.find((parte) => parte.type === tipo)?.value || '';
-  return `Fortaleza, ${valor('day')} de ${valor('month')} de ${valor('year')}.`;
+  return `Fortaleza, ${dataLongaHojeFortaleza()}.`;
 };
 
 export const gerarAquiraz = async ({

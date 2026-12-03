@@ -135,7 +135,7 @@ const FEATURES = [
     color: '#C0307A',
     bg: 'rgba(192,48,122,0.10)',
     title: 'Ofício de Emissão',
-    desc: 'Arraste as notas fiscais e gere o ofício ou relatório de execução no modelo Eusébio, Juazeiro do Piauí ou Câmara de Aquiraz. No modelo de Aquiraz, a quantidade de transações também é lida do relatório de consumo.',
+    desc: 'Arraste as notas fiscais e gere o ofício ou relatório nos modelos Eusébio, Juazeiro do Piauí, Câmara de Aquiraz ou DETRAN. O modelo DETRAN reúne duas notas em um único ofício.',
     steps: ['Solte as notas fiscais', 'Escolha o modelo', 'Baixe os ofícios'],
     icon: (c) => (
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
