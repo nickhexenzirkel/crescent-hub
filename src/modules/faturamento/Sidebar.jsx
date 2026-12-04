@@ -48,6 +48,11 @@ const NAV = [
     icon: <I><rect x="3" y="3" width="7" height="18" rx="1.5"/><rect x="14" y="3" width="7" height="18" rx="1.5"/><path d="M10 8h4M10 12h4M10 16h4"/></I>,
   },
   {
+    id: 'desmembrar-pdf',
+    label: 'Desmembrar PDF',
+    icon: <I><path d="M12 3v18M3 12h18"/><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></I>,
+  },
+  {
     id: 'xml',
     label: 'Controle de Notas',
     tabGate: true,
@@ -192,7 +197,7 @@ const Sidebar = ({ tab, setTab, onBack, isAdmin, authUser, only, hidden = [] }) 
 // 'inicio' — vira a 1ª aba liberada. Default mantém o comportamento de sempre.
 const TopBar = ({ tab, onBack, homeTab = 'inicio' }) => {
   const isMobile = useIsMobile();
-  const nm = { inicio:'Início', xml:'Controle de Notas', assinatura:'Assinatura Automática', 'historico-assinatura':'Histórico de Assinatura', 'pdf-editor':'Editor de PDF', 'pdf-organizar':'Organizar PDF', 'pdf-mesclar':'Mesclar PDF', carta:'Carta de Correção', 'oficio-emissao':'Ofício de Emissão', 'gerar-recibos':'Gerar Recibos', empenho:'Leitura de Empenho', 'baixar-os':'Baixar Ordens de Serviço', 'controle-clientes':'Controle de Clientes' };
+  const nm = { inicio:'Início', xml:'Controle de Notas', assinatura:'Assinatura Automática', 'historico-assinatura':'Histórico de Assinatura', 'pdf-editor':'Editor de PDF', 'pdf-organizar':'Organizar PDF', 'pdf-mesclar':'Mesclar PDF', 'desmembrar-pdf':'Desmembrar PDF', carta:'Carta de Correção', 'oficio-emissao':'Ofício de Emissão', 'gerar-recibos':'Gerar Recibos', empenho:'Leitura de Empenho', 'baixar-os':'Baixar Ordens de Serviço', 'controle-clientes':'Controle de Clientes' };
   if (tab === homeTab) return null;
   return (
     <div style={{

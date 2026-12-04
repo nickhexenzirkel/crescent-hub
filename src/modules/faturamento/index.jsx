@@ -12,6 +12,7 @@ import { TabEmpenho } from './tabs/TabEmpenho';
 import { TabBaixarOS } from './tabs/TabBaixarOS';
 import { TabControleClientes } from './tabs/TabControleClientes';
 import { TabHistoricoAssinatura } from './tabs/TabHistoricoAssinatura';
+import { TabDesmembrarPdf } from './tabs/TabDesmembrarPdf';
 import { refletirAbaNaUrl } from './rotaFerramenta';
 
 // 'xml'/'assinatura' têm gate PRÓPRIO (admin OU CPF liberado) — ver canSeeTab em Sidebar.jsx.
@@ -90,6 +91,7 @@ const FaturamentoPortal = ({ onBack, authUser, initialTab, restrictedTabs, cargo
       case 'pdf-editor':    return <TabPdfEditor/>;
       case 'pdf-organizar': return <TabPdfOrganizar/>;
       case 'pdf-mesclar':   return <TabPdfMesclar/>;
+      case 'desmembrar-pdf': return <TabDesmembrarPdf/>;
       case 'carta':       return <TabCartaCorrecao/>;
       case 'oficio-emissao': return <TabOficioEmissao/>;
       case 'gerar-recibos': return <TabGerarRecibos/>;

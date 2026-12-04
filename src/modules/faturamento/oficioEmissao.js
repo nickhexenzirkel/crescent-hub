@@ -233,6 +233,7 @@ export const faltaNoModelo = (nota, modelo) => {
     if (nota.quantidadeTransacoes == null) f.push('Não achei a quantidade de transações no relatório de consumo.');
   } else if (modelo === 'detran') {
     if (nota.valorReembolso == null) f.push('Não achei o valor de REEMBOLSO DE SERVIÇOS DE ABAST na discriminação.');
+    if (!nota.competencia && !nota.mesReferencia) f.push('Não achei o mês e o ano de referência da nota.');
   } else {
     if (nota.valorBruto == null) f.push('Não achei o valor bruto na discriminação.');
     if (!nota.mesReferencia) f.push('Não achei o período faturado, então não sei o mês.');
@@ -469,11 +470,34 @@ export const gerarEusebio = async ({ mesReferencia, numeroNota, valorBruto, cont
   return doc.save();
 };
 
+const extrairReferenciaMensal = (referencia) => {
+  const m = /^(.+?)\s+DE\s+(\d{4})$/.exec(normalize(referencia));
+  if (!m) return null;
+  const mes = MESES.findIndex((nome) => normalize(nome) === m[1]);
+  return mes < 0 ? null : { mes: mes + 1, ano: m[2], nomeMes: MESES[mes] };
+};
+
+const dataOficioHojeFortaleza = () => new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Fortaleza',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+}).format(new Date());
+
 export const gerarDetran = async ({ notas }) => {
   if (notas?.length !== 2 || notas.some((nota) => !nota.numero || !Number.isFinite(nota.valorBruto))) {
     throw new Error('O modelo exige exatamente duas notas fiscais com número e valor bruto identificados.');
   }
 
+  const referencias = notas.map((nota) => extrairReferenciaMensal(nota.competencia || nota.mesReferencia));
+  if (referencias.some((referencia) => !referencia)) {
+    throw new Error('Não consegui identificar o mês e o ano de referência das duas notas fiscais.');
+  }
+  if (referencias.some((referencia) => referencia.mes !== referencias[0].mes || referencia.ano !== referencias[0].ano)) {
+    throw new Error('As duas notas fiscais precisam ser do mesmo mês de referência para gerar este ofício.');
+  }
+
+  const referencia = referencias[0];
   const titulo = 'OFÍCIO – COMUNICAÇÃO DE EMISSÃO DE NOTAS FISCAIS';
   const { doc, f, logo } = await abrirDoc(titulo);
   const p = doc.addPage([595.4, 841.8]);
@@ -497,8 +521,10 @@ export const gerarDetran = async ({ notas }) => {
     topoAtual += linhas * entrelinha + espaco;
   };
 
-  linhaTexto([B('DETRAN - DEPARTAMENTO ESTADUAL DE TRÂNSITO DO CEARÁ')], 16);
-  linhaTexto([B('ASSUNTO: Comunicação de emissão de Notas Fiscais')], 15);
+  linhaTexto([B(`Ofício Nº ${referencia.mes}/${referencia.ano}.`)], 4);
+  linhaTexto([B(`Fortaleza, ${dataOficioHojeFortaleza()}.`)], 4);
+  linhaTexto([B('DEPARTAMENTO ESTADUAL DE TRÂNSITO – DETRAN/CE.')], 4);
+  linhaTexto([B(`Assunto: Pagamento referente ao MÊS ${referencia.nomeMes.toUpperCase()}/${referencia.ano} – CTRO 163/2026.`)], 15);
   linhaTexto([R('Prezados(as),')], 14);
   linhaTexto([R('A empresa 7SERV GESTÃO DE BENEFÍCIOS LTDA, inscrita no CNPJ sob o nº 13.858.769/0001-97, vem, por meio deste, comunicar a emissão das Notas Fiscais referentes aos serviços prestados a este Departamento.')], 12);
   linhaTexto([R('Para fins de registro e conferência, apresentamos abaixo a identificação e os respectivos valores das notas fiscais emitidas:')], 12);
@@ -514,7 +540,6 @@ export const gerarDetran = async ({ notas }) => {
   linhaTexto([R('O valor bruto total corresponde à soma dos valores das duas Notas Fiscais mencionadas acima.')], 12);
   linhaTexto([R('Sem mais para o momento, colocamo-nos à disposição para quaisquer esclarecimentos que se façam necessários.')], 12);
   linhaTexto([R('Atenciosamente,')], 15);
-  linhaTexto([B(`Fortaleza/CE, ${dataLongaHojeFortaleza()}.`)], 13);
 
   const rubrica = await doc.embedPng(await baixar(rubricaUrl));
   const larguraRubrica = 160.8;

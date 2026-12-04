@@ -44,6 +44,19 @@ const FEATURES = [
     ),
   },
   {
+    id: 'desmembrar-pdf',
+    color: '#0E8FA8',
+    bg: 'rgba(14,143,168,0.10)',
+    title: 'Desmembrar PDF',
+    desc: 'Separe as notas fiscais, os relatórios de consumo e os relatórios de retenção em PDFs organizados por nota.',
+    steps: ['Anexe um ou mais PDFs', 'Confira as páginas identificadas', 'Baixe os documentos em um ZIP'],
+    icon: (c) => (
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 3v18M3 12h18"/><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/>
+      </svg>
+    ),
+  },
+  {
     id: 'xml',
     color: '#1A6FB5',
     bg: 'rgba(26,111,181,0.10)',

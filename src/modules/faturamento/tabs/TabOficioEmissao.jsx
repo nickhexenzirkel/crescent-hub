@@ -35,7 +35,7 @@ const MODELOS = [
   { id: 'eusebio', titulo: 'Modelo Eusébio', sub: 'O ofício de sempre: papel timbrado 7SERV, rúbrica, contrato e objeto do contrato.' },
   { id: 'piaui', titulo: 'Modelo Juazeiro do Piauí', sub: 'Requerimento de Pagamento: secretaria, tipo de faturamento, período e vencimento.' },
   { id: 'aquiraz', titulo: 'Modelo Câmara de Aquiraz', sub: 'Relatório de Execução dos Serviços com papel timbrado 7SERV, período, valor das operações e quantidade de transações.' },
-  { id: 'detran', titulo: 'Modelo DETRAN', sub: 'Comunicação de emissão de duas notas fiscais, com papel timbrado 7SERV.' },
+  { id: 'detran', titulo: 'Modelo DETRAN', sub: 'Comunicação para duas notas do mesmo mês; o número e o assunto vêm da competência e a data é a emissão de hoje.' },
 ];
 
 const I = (p) => (
@@ -185,7 +185,11 @@ export const TabOficioEmissao = () => {
     try {
       if (modelo === 'detran') {
         const bytes = await gerarDetran({
-          notas: prontas.map((r) => ({ numero: r.numero, valorBruto: valorBrutoNota(r) })),
+          notas: prontas.map((r) => ({
+            numero: r.numero,
+            valorBruto: valorBrutoNota(r),
+            competencia: r.competencia || r.mesReferencia,
+          })),
         });
         patch(prontas[0].id, {
           gerado: { blob: new Blob([bytes], { type: 'application/pdf' }), nome: nomeArquivo(), modelo },
@@ -344,7 +348,7 @@ export const TabOficioEmissao = () => {
           </div>
           <div style={{ fontSize: 12.5, color: T.textT, marginTop: 5 }}>
             {modelo === 'detran'
-              ? 'Envie exatamente duas NFS-e em PDF. O número e o valor bruto de cada nota serão preenchidos no mesmo ofício.'
+              ? 'Envie exatamente duas NFS-e do mesmo mês de referência. O ofício recebe o mês/ano das notas e a data de hoje.'
               : 'Pode ser uma nota ou a remessa inteira. Da nota saem o número da NFS-e, o período faturado e o valor (bruto no Eusébio; no Piauí, o bruto e o VALOR LÍQUIDO A RECEBER DO CLIENTE).'}
           </div>
         </div>
