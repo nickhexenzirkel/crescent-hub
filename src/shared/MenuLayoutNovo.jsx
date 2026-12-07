@@ -112,6 +112,7 @@ const CSS = `
   .mln-cx-cabecalho { padding:calc(12px + env(safe-area-inset-top)) 14px 9px !important; gap:9px !important; }
   .mln-cx-filtros { flex-shrink:0; padding:0 12px 8px !important; gap:7px !important; }
   .mln-cx-busca-status { flex-direction:column; align-items:stretch !important; gap:7px !important; }
+  .mln-cx-busca { flex:0 0 auto !important; }
   .mln-cx-status { width:100%; box-sizing:border-box; }
   .mln-cx-status button { flex:1; min-width:0; padding:6px 5px !important; font-size:11.5px !important; }
   .mln-cx-filtros-avancados { gap:10px; max-height:35vh; max-height:min(35dvh, 250px);
@@ -1075,7 +1076,7 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
         <div className="mln-cx-filtros" style={{ padding:'0 22px 8px', borderBottom:`1px solid ${T.divider || T.border}`, display:'flex', flexDirection:'column', gap:8 }}>
           {/* Busca + status */}
           <div className="mln-cx-busca-status" style={{ display:'flex', gap:10, alignItems:'center', flexWrap:'wrap' }}>
-            <label style={{ flex:'1 1 220px', position:'relative', display:'flex', alignItems:'center' }}>
+            <label className="mln-cx-busca" style={{ flex:'1 1 220px', position:'relative', display:'flex', alignItems:'center' }}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={T.textT} strokeWidth="2" strokeLinecap="round"
                 style={{ position:'absolute', left:11, pointerEvents:'none' }}><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
               <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar mensagem, colega, sala…"
