@@ -92,6 +92,10 @@ const CSS = `
 @keyframes mlnFade { from { opacity:0 } to { opacity:1 } }
 @keyframes mlnJanela { from { opacity:0; transform:translateY(12px) scale(.97) } to { opacity:1; transform:none } }
 .mln-cx-linha:hover, .mln-cx-linha:focus-visible { background:var(--mln-cx-hover); }
+.mln-cx-filtros-toggle { display:flex !important; }
+.mln-cx-filtros-avancados { display:none !important; flex-direction:column; gap:8px; }
+.mln-cx-filtros-avancados.aberto { display:flex !important; }
+.mln-cx-dia { position:sticky; top:0; z-index:1; }
 .mln-cx-acoes { opacity:0; pointer-events:none; transition:opacity .15s; }
 .mln-cx-linha:hover .mln-cx-acoes, .mln-cx-linha:focus-within .mln-cx-acoes { opacity:1; pointer-events:auto; }
 .mln-cx-linha:hover .mln-cx-hora, .mln-cx-linha:focus-within .mln-cx-hora { opacity:0; }
@@ -110,10 +114,8 @@ const CSS = `
   .mln-cx-busca-status { flex-direction:column; align-items:stretch !important; gap:7px !important; }
   .mln-cx-status { width:100%; box-sizing:border-box; }
   .mln-cx-status button { flex:1; min-width:0; padding:6px 5px !important; font-size:11.5px !important; }
-  .mln-cx-filtros-toggle { display:flex !important; }
-  .mln-cx-filtros-avancados { display:none !important; flex-direction:column; gap:10px; max-height:35vh; max-height:min(35dvh, 250px);
+  .mln-cx-filtros-avancados { gap:10px; max-height:35vh; max-height:min(35dvh, 250px);
     overflow-y:auto; padding:8px 0; border-top:1px solid var(--mln-cx-hover); }
-  .mln-cx-filtros-avancados.aberto { display:flex !important; }
   .mln-cx-filtro-linha { flex-direction:column; gap:4px !important; }
   .mln-cx-rotulo { flex:auto !important; padding-top:0 !important; font-size:11px !important; }
   .mln-cx-categorias, .mln-cx-subcategorias, .mln-cx-periodos { flex-wrap:nowrap !important; overflow-x:auto;
@@ -123,10 +125,13 @@ const CSS = `
   .mln-cx-custom-datas { flex-wrap:wrap; }
   .mln-cx-acoes-massa { flex-wrap:wrap; gap:4px 8px !important; padding:2px 0; }
   .mln-cx-acoes-massa button { padding:5px 2px !important; font-size:11px !important; }
-  .mln-cx-lista { padding:4px 8px calc(66px + env(safe-area-inset-bottom)) !important; }
+  .mln-cx-lista { padding:4px 8px 8px !important; }
   .mln-cx-linha { gap:8px !important; padding:9px 5px !important; }
   .mln-cx-meta { min-width:70px !important; }
-  .mln-cx-rodape { padding:8px 12px calc(10px + env(safe-area-inset-bottom)) !important; }
+  .mln-cx-dia { position:static !important; }
+  .mln-cx-expandido { scroll-margin-top:10px; }
+  .mln-cx-rodape { padding:0 12px calc(6px + env(safe-area-inset-bottom)) !important; }
+  .mln-cx-rodape-info { display:none !important; }
 }
 @keyframes mlnMenu { from { opacity:0; transform:translateY(-4px) scale(.97) } to { opacity:1; transform:none } }
 .mln-tile { transition: transform .28s cubic-bezier(.16,1,.3,1), box-shadow .28s, border-color .2s; }
@@ -957,6 +962,7 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   // Aviso e atualização não levam a outra tela: o texto (e a imagem) abrem aqui.
   const [expandido, setExpandido] = useState(expandidoInicial || null);
+  const detalheExpandidoRef = useRef(null);
   const clicarLinha = (it) => {
     if (it.destino) { onAbrirItem(it); return; }
     marcarLido(it.id);
@@ -974,6 +980,13 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
     const id = setTimeout(() => setDesfazer(null), 6000);
     return () => clearTimeout(id);
   }, [desfazer]);
+  useEffect(() => {
+    if (!expandido) return;
+    const frame = requestAnimationFrame(() => {
+      detalheExpandidoRef.current?.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [expandido]);
 
   const [ini, fim] = faixaDoPeriodo(periodo, de, ate);
   const iniISO = ini ? ini.toISOString() : '';
@@ -1030,9 +1043,10 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
 
   return createPortal(
     <div className="mln-cx-overlay" onClick={onFechar} role="presentation"
-      style={{ position:'fixed', inset:0, zIndex:1000, background:'rgba(8,12,24,.45)', display:'flex',
+      style={{ position:'fixed', inset:0, zIndex:10000, background:'rgba(8,12,24,.45)', display:'flex',
         alignItems:'center', justifyContent:'center', padding:16, boxSizing:'border-box',
         fontFamily:'var(--font-body)', animation:'mlnFade .2s ease-out' }}>
+      <style>{CSS}</style>
       <div className="mln-cx-dialog" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Caixa de entrada"
         style={{ width:'min(720px, 100%)', height:'min(780px, 92vh)', display:'flex', flexDirection:'column',
           background:T.surface, border:`1px solid ${T.border}`, borderRadius:26, boxShadow:'0 30px 80px rgba(0,0,0,.35)',
@@ -1083,7 +1097,7 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
 
           <button className="mln-cx-filtros-toggle" type="button" aria-expanded={filtrosAbertos}
             onClick={() => setFiltrosAbertos(aberto => !aberto)}
-            style={{ display:'none', width:'100%', minHeight:38, alignItems:'center', justifyContent:'space-between',
+            style={{ display:'flex', width:'100%', minHeight:38, alignItems:'center', justifyContent:'space-between',
               padding:'0 11px', border:`1px solid ${T.border}`, borderRadius:12, background:T.surfaceSub || 'transparent',
               color:T.textS, fontSize:12.5, fontWeight:650, fontFamily:'var(--font-body)', cursor:'pointer' }}>
             <span style={{ display:'flex', alignItems:'center', gap:8 }}>
@@ -1104,8 +1118,9 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
             </svg>
           </button>
 
-          <div className={`mln-cx-filtros-avancados${filtrosAbertos ? ' aberto' : ''}`}
-            style={{ display:'flex', flexDirection:'column', gap:8 }}>
+          {filtrosAbertos && (
+            <div className="mln-cx-filtros-avancados aberto"
+              style={{ display:'flex', flexDirection:'column', gap:8 }}>
             {/* Categoria (+ subcategoria quando só uma está escolhida) */}
             <div className="mln-cx-filtro-linha" style={{ display:'flex', gap:8 }}>
               <RotuloFiltro>Categoria</RotuloFiltro>
@@ -1156,6 +1171,7 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
               </div>
             </div>
           </div>
+          )}
 
           {/* Resultado + ações em massa */}
           <div className="mln-cx-acoes-massa" style={{ display:'flex', alignItems:'center', gap:14, minHeight:30 }}>
@@ -1174,7 +1190,8 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
         </div>
 
         {/* Lista */}
-        <div className="mln-rolagem mln-cx-lista" style={{ flex:1, minHeight:0, overflowY:'auto', padding:'6px 12px 70px' }}>
+        <div className="mln-rolagem mln-cx-lista" style={{ flex:1, minHeight:0, overflowY:'auto', overscrollBehavior:'contain',
+          WebkitOverflowScrolling:'touch', padding:'6px 12px 12px' }}>
           {visiveis.length === 0 ? (
             <div style={{ height:'100%', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:10, color:T.textT, textAlign:'center' }}>
               <div style={{ width:56, height:56, borderRadius:18, display:'flex', alignItems:'center', justifyContent:'center',
@@ -1194,7 +1211,7 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
             </div>
           ) : grupos.map(g => (
             <div key={g.nome} style={{ marginBottom:6 }}>
-              <div style={{ position:'sticky', top:0, zIndex:1, background:T.surface, padding:'10px 10px 6px',
+              <div className="mln-cx-dia" style={{ background:T.surface, padding:'10px 10px 6px',
                 fontSize:12, fontWeight:700, color:T.textT, letterSpacing:'.01em' }}>{g.nome}</div>
               {g.itens.map(it => {
                 const tp = TIPO_CAIXA[it.tipo] || TIPO_CAIXA.evento;
@@ -1234,8 +1251,9 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
                     </span>
                   </div>
                   {expandido === it.id && !it.destino && (it.corpo || it.imagem) && (
-                    <div style={{ margin:'0 10px 10px 68px', padding:'12px 14px', borderRadius:14, background:T.surfaceSub || 'rgba(0,0,0,.04)',
-                      animation:'mlnEntra .25s cubic-bezier(.16,1,.3,1) backwards' }}>
+                    <div ref={detalheExpandidoRef} className="mln-cx-expandido"
+                      style={{ margin:'0 10px 10px 68px', padding:'12px 14px', borderRadius:14, background:T.surfaceSub || 'rgba(0,0,0,.04)',
+                        animation:'mlnEntra .25s cubic-bezier(.16,1,.3,1) backwards' }}>
                       {it.corpo && (
                         <div style={{ fontSize:13, color:T.text, lineHeight:1.55, whiteSpace:'pre-wrap', wordBreak:'break-word' }}>{it.corpo}</div>
                       )}
@@ -1263,8 +1281,8 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
         </div>
 
         {/* Rodapé: aviso honesto sobre o que "excluir" faz + desfazer */}
-        <div className="mln-cx-rodape" style={{ position:'absolute', left:0, right:0, bottom:0, padding:'10px 22px 14px', display:'flex', alignItems:'center',
-          justifyContent:'center', background:`linear-gradient(to top, ${T.surface} 60%, transparent)`, pointerEvents:'none' }}>
+        <div className="mln-cx-rodape" style={{ flexShrink:0, padding:'8px 22px', display:'flex', alignItems:'center',
+          justifyContent:'center', background:T.surface }}>
           {desfazer ? (
             <div key={desfazer.ids.join()} style={{ pointerEvents:'auto', display:'flex', alignItems:'center', gap:14, padding:'9px 10px 9px 16px',
               borderRadius:14, background:T.text, color:T.surface, fontSize:13, fontWeight:600, boxShadow:T.shL,
@@ -1275,7 +1293,7 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
                   background:'rgba(255,255,255,.16)', color:'inherit', fontFamily:'var(--font-body)' }}>Desfazer</button>
             </div>
           ) : (
-            <span style={{ fontSize:11.5, color:T.textT }}>Excluir tira a mensagem só da sua caixa — o registro original continua.</span>
+            <span className="mln-cx-rodape-info" style={{ fontSize:11.5, color:T.textT }}>Excluir tira a mensagem só da sua caixa — o registro original continua.</span>
           )}
         </div>
       </div>
