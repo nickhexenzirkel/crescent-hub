@@ -246,13 +246,6 @@ const NATAL_CSS = `
   from { transform: translateX(-180px); }
   to   { transform: translateX(calc(100vw + 180px)); }
 }
-.saz-raposa-cruza { --saz-raposa-dur: 12s; }
-@media (max-width: 900px) {
-  .saz-raposa-cruza { --saz-raposa-dur: 8s; }
-}
-@media (max-width: 600px) {
-  .saz-raposa-cruza { --saz-raposa-dur: 6s; }
-}
 /* Um trenó só, nunca dois ao mesmo tempo — um ÚNICO elemento/animação com 3
    passagens dentro do mesmo ciclo (reto, mergulhando, subindo), cada uma
    some (opacity 0) antes da próxima aparecer do outro lado. Pedido explícito
@@ -583,11 +576,11 @@ const TrenoComTrilha = ({ largura = 260, dur = 92, delay = -12 }) => (
 );
 
 const RAPOSA_FRAMES = [
-  '/raposa-natal-1.png',
-  '/raposa-natal-2.png',
-  '/raposa-natal-3.png',
-  '/raposa-natal-4.png',
   '/raposa-natal-5.png',
+  '/raposa-natal-4.png',
+  '/raposa-natal-3.png',
+  '/raposa-natal-2.png',
+  '/raposa-natal-1.png',
 ];
 
 const RaposaAndando = () => {
@@ -599,8 +592,8 @@ const RaposaAndando = () => {
   }, []);
 
   return (
-    <div className="saz-raposa-cruza" style={{ position: 'absolute', bottom: 0, left: 0, width: 'clamp(110px, 10vw, 165px)',
-      animation: 'sazRaposaCruza var(--saz-raposa-dur, 12s) linear infinite', willChange: 'transform' }}>
+    <div style={{ position: 'absolute', bottom: 0, left: 0, width: 'clamp(110px, 10vw, 165px)',
+      animation: 'sazRaposaCruza 48s linear infinite', willChange: 'transform' }}>
       <div style={{ position: 'relative', width: '100%', aspectRatio: '2 / 1' }}>
         {RAPOSA_FRAMES.map((src, index) => (
           <img key={src} src={src} alt="" draggable="false" style={{
