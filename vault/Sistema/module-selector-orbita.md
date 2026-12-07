@@ -5,7 +5,7 @@ metadata:
   type: project
 ---
 
-A tela pós-login (`src/shared/ModuleSelector.jsx`) foi redesenhada (set/2026) seguindo dois mockups enviados pelo usuário à risca: no celular é uma **lista vertical** (ícone + título + subtítulo + seta); no desktop é uma **órbita** — o mascote Uniko no centro, 3 anéis elípticos decorativos, e os módulos em bolhas circulares distribuídas igualmente ao redor (ângulo = `-90 + (360/N)*i`, N=nº de módulos visíveis, projetado numa elipse RX=44%/RY=35% do container).
+A tela pós-login (`src/shared/ModuleSelector.jsx`) foi redesenhada (set/2026): no celular é um **carrossel circular horizontal em efeito coverflow**, sem órbita completa. O módulo selecionado fica em destaque no centro e os vizinhos aparecem recuados nas laterais; os 16 módulos continuam na sequência circular, com título/subtítulo, gesto horizontal, rotação 3D durante o arraste, setas e toque para abrir. As listas de atalhos e organização continuam verticais. No desktop é uma **órbita** — o mascote Uniko no centro, 3 anéis elípticos decorativos, e os módulos em bolhas circulares distribuídas igualmente ao redor (ângulo = `-90 + (360/N)*i`, N=nº de módulos visíveis, projetado numa elipse RX=44%/RY=35% do container).
 
 9º módulo "Informações Adicionais" (Instalar App + Sobre o Uniko em abas, [[info-adicional-modulo]]) foi acrescentado no fim de `ORBIT_DEFAULT` — os botões flutuantes que existiam antes por cima da tela toda foram removidos.
 

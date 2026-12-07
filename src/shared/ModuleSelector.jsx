@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { T, applyTheme, onThemeChange } from '../contexts/theme';
 import { AvatarCircle } from './components';
 import { SettingsModal } from './SettingsModal';
 /* A tela de módulos no computador é o MenuLayoutNovo (módulos + widgets).
    A órbita — o anel de bolhas com o Uniko no meio — saiu em set/2026; o
    código dela está no histórico do git (antes do commit que tirou o
-   interruptor do Dashboard RH). No celular continua a lista vertical daqui. */
+   interruptor do Dashboard RH). No celular os módulos ficam num carrossel horizontal com profundidade. */
 import { MenuLayoutNovo, WIDGETS_NOVO } from './MenuLayoutNovo';
 /* O catálogo de atalhos são as próprias abas internas dos módulos (Portal,
    Prisma Store, Central Alexa, Oficina Estelar) — reunidas em shared/atalhos.jsx
@@ -254,6 +254,10 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
   const temCargoPara = (id) => cargoModules?.has?.(id) || false;
   useNomesExibicao(); // re-renderiza quando o nome de exibição carrega/muda
   const [pressed, setPressed] = useState(null);
+  const [carrosselIndice, setCarrosselIndice] = useState(0);
+  const [carrosselArraste, setCarrosselArraste] = useState(0);
+  const gestoCarrossel = useRef(null);
+  const ignorarCliqueCarrossel = useRef(false);
   const [showSettings, setShowSettings] = useState(false);
   const [menuMobile, setMenuMobile] = useState(false);   // menu do ⚙ no celular
   // Em qual aba o modal de configurações abre: 'theme' (cor do sistema) ou
@@ -623,6 +627,41 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
     setOrder(ids);
     saveModuleOrder(authUser, ids);
   };
+  const moverCarrossel = (passos) => {
+    if (mods.length < 2) return;
+    setCarrosselIndice(atual => (atual + passos + mods.length * Math.abs(passos)) % mods.length);
+  };
+  const opcoesCarrossel = [-1, 0, 1]
+    .map(posicao => ({
+      posicao,
+      indice: (carrosselIndice + posicao + mods.length * 2) % mods.length,
+    }))
+    .filter((opcao, i, opcoes) => mods.length > 0
+      && opcoes.findIndex(item => item.indice === opcao.indice) === i);
+  const iniciarGestoCarrossel = (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    gestoCarrossel.current = { x: e.clientX, y: e.clientY };
+    setCarrosselArraste(0);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const acompanharGestoCarrossel = (e) => {
+    if (!gestoCarrossel.current) return;
+    setCarrosselArraste(Math.max(-180, Math.min(180, e.clientX - gestoCarrossel.current.x)));
+  };
+  const finalizarGestoCarrossel = (e) => {
+    const inicio = gestoCarrossel.current;
+    gestoCarrossel.current = null;
+    setCarrosselArraste(0);
+    if (!inicio) return;
+    const dx = e.clientX - inicio.x;
+    const dy = e.clientY - inicio.y;
+    if (Math.abs(dx) < 22 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
+    const largura = e.currentTarget.getBoundingClientRect().width;
+    const passos = Math.max(1, Math.round(Math.abs(dx) / Math.max(90, largura * 0.28)));
+    moverCarrossel(dx < 0 ? passos : -passos);
+    ignorarCliqueCarrossel.current = true;
+    window.setTimeout(() => { ignorarCliqueCarrossel.current = false; }, 0);
+  };
 
   const reorderCard = (list, fromId, toId) => {
     if (!fromId || fromId === toId) return;
@@ -774,7 +813,82 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
           </div>
         )}
 
-        {/* Lista vertical dos módulos */}
+        {/* Carrossel horizontal em profundidade; os modos de organização continuam em lista. */}
+        {!reorderMode && !atalhoMode ? (
+          <div style={{padding:'8px 12px 24px', touchAction:'pan-y', userSelect:'none',
+            perspective:'850px', transform:`rotateY(${carrosselArraste * 0.08}deg)`,
+            transition:carrosselArraste ? 'none' : 'transform 140ms ease-out'}}
+            onPointerDown={iniciarGestoCarrossel}
+            onPointerMove={acompanharGestoCarrossel}
+            onPointerUp={finalizarGestoCarrossel}
+            onPointerCancel={() => { gestoCarrossel.current = null; setCarrosselArraste(0); }}>
+            <div style={{position:'relative', height:190, transformStyle:'preserve-3d'}}>
+              {opcoesCarrossel.map(({ posicao, indice }) => {
+                const m = mods[indice];
+                if (!m) return null;
+                const selecionado = posicao === 0;
+                const { color: mColor, bg: mBg } = getModuleColor(m);
+                return (
+                  <button key={m.id}
+                    className="mob-card"
+                    onClick={() => {
+                      if (ignorarCliqueCarrossel.current) return;
+                      onSelect(m.atalho ? m.modulo : m.id, m.tab);
+                    }}
+                    style={{position:'absolute', left:'50%', top:selecionado ? 0 : '9%',
+                      width:selecionado ? '58%' : '48%', height:selecionado ? '100%' : '82%',
+                      minWidth:0, display:'flex', flexDirection:'column',
+                      alignItems:'center', justifyContent:'center', gap:selecionado ? 10 : 7,
+                      padding:selecionado ? '14px 10px' : '10px 6px',
+                      background:selecionado ? T.surface : (T.surfaceSub || T.surface),
+                      border:`1px solid ${selecionado ? mColor+'88' : T.border}`,
+                      borderRadius:18, boxShadow:selecionado ? `0 8px 24px ${mColor}22` : 'none',
+                      zIndex:selecionado ? 2 : 1,
+                      transform:selecionado
+                        ? 'translateX(-50%) rotateY(0deg) scale(1)'
+                        : posicao < 0
+                          ? 'translateX(-155%) rotateY(42deg) scale(.86)'
+                          : 'translateX(55%) rotateY(-42deg) scale(.86)',
+                      transformOrigin:'center center', transformStyle:'preserve-3d',
+                      backfaceVisibility:'hidden',
+                      transition:'transform 460ms cubic-bezier(.22,.75,.25,1), box-shadow 300ms ease, border-color 300ms ease',
+                      cursor:'pointer', fontFamily:'var(--font-body)', color:T.text,
+                      WebkitTapHighlightColor:'transparent'}}>
+                    <span style={{width:selecionado ? 56 : 44, height:selecionado ? 56 : 44,
+                      borderRadius:15, background:mBg,
+                      border:`1px solid ${mColor}22`, display:'flex', alignItems:'center',
+                      justifyContent:'center', color:mColor, flexShrink:0}}>
+                      {React.cloneElement(m.icon, {width:selecionado ? 28 : 23, height:selecionado ? 28 : 23})}
+                    </span>
+                    <span style={{fontSize:selecionado ? 14 : 11, lineHeight:1.25, fontWeight:selecionado ? 750 : 600,
+                      textAlign:'center', display:'-webkit-box', WebkitLineClamp:2,
+                      WebkitBoxOrient:'vertical', overflow:'hidden', overflowWrap:'anywhere'}}>
+                      {m.label}
+                    </span>
+                    <span style={{fontSize:selecionado ? 11 : 9, lineHeight:1.2, color:T.textT, textAlign:'center',
+                      display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical',
+                      overflow:'hidden', overflowWrap:'anywhere'}}>
+                      {m.sub}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{marginTop:16, display:'flex', alignItems:'center', justifyContent:'center',
+              gap:10, color:T.textT, fontSize:12, textAlign:'center'}}>
+              <button onClick={() => moverCarrossel(-1)} aria-label="Módulo anterior"
+                style={{width:32, height:32, borderRadius:10, border:`1px solid ${T.border}`,
+                  background:T.surface, color:T.textS, display:'grid', placeItems:'center',
+                  fontSize:18, cursor:'pointer'}}>‹</button>
+              <span>Arraste para trocar · Toque para abrir<br/>{mods.length ? carrosselIndice + 1 : 0} de {mods.length}</span>
+              <button onClick={() => moverCarrossel(1)} aria-label="Próximo módulo"
+                style={{width:32, height:32, borderRadius:10, border:`1px solid ${T.border}`,
+                  background:T.surface, color:T.textS, display:'grid', placeItems:'center',
+                  fontSize:18, cursor:'pointer'}}>›</button>
+            </div>
+          </div>
+        ) : (
+        /* Lista vertical para organizar módulos e escolher atalhos */
         <div style={{padding:'0 16px 24px', display:'flex', flexDirection:'column', gap:10}}>
           {mods.map(m => {
             const isPressed = pressed === m.id;
@@ -835,6 +949,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
             );
           })}
         </div>
+        )}
 
         {showSettings && <SettingsModal activeTheme={activeTheme} onTheme={handleTheme} painelInicial={painelConfig} onClose={()=>setShowSettings(false)}/>}
 
