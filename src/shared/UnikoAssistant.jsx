@@ -5,7 +5,7 @@
 // prisma comum/premium. A cada 10s solta uma DICA aleatória do sistema (com o sprite do tema).
 // Responde via FAQ curada (answerQuery — ÚNICO ponto a trocar por IA depois) e cria lembretes
 // reais (tabela reminders). Voca os avisos/lembretes que chegam (prop `notif`).
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { T } from '../contexts/theme';
 import { supabase as _supabase, SERVER_URL } from '../contexts/user';
