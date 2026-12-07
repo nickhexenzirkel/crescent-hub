@@ -13,14 +13,10 @@ import { T, onThemeChange, applyTheme } from '../contexts/theme';
 import { useModoSazonal, MODOS_SAZONAIS } from './modoSazonal';
 import { EfeitoPascoa, EfeitoCarnaval, EfeitoSaoJoao } from './EfeitosSazonaisFesta';
 
-// Enquanto o Modo Sazonal está ligado (Dashboard RH → Painéis), o tema
-// correspondente vira o PADRÃO de todo mundo — cada pessoa continua podendo
-// trocar de tema à vontade depois, só a primeira vez que o navegador dela
-// carrega durante o período é que já abre nessa cor. Essa chave (local, por
-// navegador) guarda qual período JÁ foi aplicado, pra não forçar de novo
-// toda vez que a pessoa escolher outro tema — só reaplica quando o período
-// muda (ex.: Halloween → Natal, ou "nenhum" → "halloween" de novo).
-// Pedido explícito do dono, 18/10/2026.
+// Enquanto Natal estiver ativo, ele é reaplicado ao carregar a página para
+// ser o padrão de todos. A pessoa ainda pode escolher outro tema até atualizar.
+// Os demais modos sazonais continuam sendo aplicados uma vez por período e
+// navegador, conforme a regra anterior.
 const SAZONAL_TEMA_APLICADO_KEY = 'uniko_sazonal_tema_aplicado';
 
 /* ───────────────────────── Ícones (SVG puro) ───────────────────────── */
@@ -687,11 +683,12 @@ const EfeitoSazonal = ({ screen }) => {
   const [, redesenha] = useState(0);
   useEffect(() => onThemeChange(() => redesenha(n => n + 1)), []);
 
-  // Aplica o tema sazonal como padrão — uma vez por período, por navegador.
+  // Natal é o padrão a cada carregamento; os outros temas sazonais continuam
+  // sendo aplicados só uma vez por período, por navegador.
   useEffect(() => {
     if (!MODOS_SAZONAIS.includes(modo)) return;
     try {
-      if (localStorage.getItem(SAZONAL_TEMA_APLICADO_KEY) === modo) return;
+      if (modo !== 'natal' && localStorage.getItem(SAZONAL_TEMA_APLICADO_KEY) === modo) return;
       applyTheme(modo);
       localStorage.setItem('ch_theme', modo);
       localStorage.setItem(SAZONAL_TEMA_APLICADO_KEY, modo);

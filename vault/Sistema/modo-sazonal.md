@@ -6,7 +6,7 @@ metadata:
 ---
 
 Um seletor no **Dashboard RH → Painéis → Modo Sazonal** (`nenhum | halloween | natal | pascoa | carnaval | saojoao`), salvo na tabela `settings` (chave `modo_sazonal`), vale pra todo mundo. Ligado, faz duas coisas:
-- o **tema** correspondente aparece no seletor de tema (coluna SAZONAL do `SettingsModal`) e vira o padrão uma vez por período, por navegador (`uniko_sazonal_tema_aplicado`);
+- o **tema** correspondente aparece no seletor de tema (coluna SAZONAL do `SettingsModal`). Natal é reaplicado ao atualizar a página enquanto estiver ativo, mas a pessoa pode escolher outro tema até a próxima atualização; os outros temas sazonais continuam virando o padrão uma vez por período, por navegador (`uniko_sazonal_tema_aplicado`);
 - **efeitos flutuantes** na tela (`shared/EfeitoSazonal.jsx`), só no menu de módulos, Central Alexa, aba Início do Portal e Prisma Store (`TELAS_PERMITIDAS`).
 
 Arquivos: `shared/modoSazonal.js` (valores válidos, `MODOS_SAZONAIS`), `contexts/theme.js` (paletas, ficam o ano todo), `shared/EfeitoSazonal.jsx` (Halloween e Natal, com imagens do dono em `public/`), **`shared/EfeitosSazonaisFesta.jsx`** (Páscoa, Carnaval e São João — tudo em SVG/CSS, sem imagem nova).

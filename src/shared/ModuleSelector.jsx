@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { T, applyTheme } from '../contexts/theme';
+import { T, applyTheme, onThemeChange } from '../contexts/theme';
 import { AvatarCircle } from './components';
 import { SettingsModal } from './SettingsModal';
 /* A tela de módulos no computador é o MenuLayoutNovo (módulos + widgets).
@@ -263,6 +263,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
     return localStorage.getItem('ch_theme') || 'blue';
   });
   useEffect(() => { applyTheme(activeTheme); }, [activeTheme]);
+  useEffect(() => onThemeChange(setActiveTheme), []);
   const handleTheme = (key) => { setActiveTheme(key); localStorage.setItem('ch_theme', key); };
   const [reorderMode, setReorderMode] = useState(false);
   const [order, setOrder]   = useState(() => loadModuleOrder(authUser));

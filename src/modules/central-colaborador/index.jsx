@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { T, applyTheme } from '../../contexts/theme';
+import { T, applyTheme, onThemeChange } from '../../contexts/theme';
 import { USER, SERVER_URL, getAuthUser, isProfileComplete as checkProfileComplete, shrinkPhoto } from '../../contexts/user';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { NAV_FOR } from './Sidebar';
@@ -98,6 +98,7 @@ const Portal = ({onBack, onGoAlexa, userPhoto, onPhotoChange, initialTab, restri
   if (tab === 'unikowave' && !waveVisited) setWaveVisited(true);
   const [activeTheme,setActiveTheme]=useState(()=>localStorage.getItem('ch_theme')||'blue');
   useEffect(() => { applyTheme(activeTheme); }, [activeTheme]);
+  useEffect(() => onThemeChange(setActiveTheme), []);
   const [showSettings,setShowSettings]=useState(false);
   const [profileReady, setProfileReady] = useState(false);
   const [profileComplete, setProfileComplete] = useState(false);
