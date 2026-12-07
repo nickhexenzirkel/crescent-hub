@@ -201,7 +201,7 @@ export const useProximosEventos = (max = 2, ativo = true) => {
     if (!ativo) return undefined;
     let vivo = true;
     const hoje = localDateStr(new Date());
-    supabase.from('calendar_events').select('id,title,event_date,event_time')
+    supabase.from('calendar_events').select('id,title,event_date,event_time,type')
       .gte('event_date', hoje)
       .order('event_date', { ascending: true })
       .order('event_time', { ascending: true })

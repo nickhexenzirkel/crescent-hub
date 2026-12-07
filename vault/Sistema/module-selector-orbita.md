@@ -5,9 +5,13 @@ metadata:
   type: project
 ---
 
-A tela pós-login (`src/shared/ModuleSelector.jsx`) no celular usa um **carrossel horizontal de círculos com profundidade**, sem órbita completa: o módulo selecionado fica em destaque no centro e os vizinhos aparecem menores e recuados nas laterais. Os módulos percorrem a sequência circular; há gesto horizontal, setas, seleção ao tocar nos círculos laterais e abertura ao tocar no círculo central. As listas de atalhos e organização continuam verticais.
+A tela pós-login (`src/shared/ModuleSelector.jsx`) no celular segue o mockup mobile: cabeçalho com marca, notificações e perfil; saudação personalizada com mascote; painel translúcido de módulos; resumos de tarefas e caixa de entrada; agenda com compromissos; e barra inferior fixa com Início, Perfil, Notificações e Configurações.
 
-Abaixo do carrossel, os acessos rápidos mostram Tarefas de hoje, Caixa de entrada, Agenda e Configurações. Tarefas e Agenda respeitam as permissões por cargo/visitante e os painéis desligados pelo RH; a caixa reutiliza a janela e as rotas do widget existente. A Agenda resume os próximos eventos consultados em `calendar_events`.
+No cabeçalho mobile, a marca usa o componente compartilhado `UnikoBrandArt` e o mascote oficial `UNIKO_LOGO.png`. O carrossel mantém o círculo selecionado e os dois vizinhos alinhados ao centro com posições simétricas, sem esconder um lado atrás do outro. Em telas estreitas, os cards de tarefas e caixa ficam empilhados; a Caixa de entrada ocupa a tela toda, com filtros roláveis e controles ajustados ao toque.
+
+O painel de módulos usa um **carrossel horizontal de círculos com profundidade**, sem órbita completa: o módulo selecionado fica em destaque no centro e os vizinhos aparecem menores e recuados nas laterais, parcialmente encobertos pelo círculo central. O estilo de vidro translúcido é baseado em gradientes, blur e reflexos. Os módulos percorrem a sequência circular; há gesto horizontal, setas, seleção ao tocar nos círculos laterais e abertura ao tocar no círculo central. Os textos ficam limitados a duas linhas dentro das bolhas. As listas de atalhos e organização continuam verticais.
+
+Os cards de tarefas, caixa e agenda reaproveitam os dados reais dos hooks existentes. Tarefas e Agenda respeitam as permissões por cargo/visitante e painéis desligados pelo RH; a caixa reutiliza a janela e as rotas do widget existente. A Agenda mostra os próximos compromissos de `calendar_events`.
 
 No desktop é uma **órbita** — o mascote Uniko no centro, 3 anéis elípticos decorativos, e os módulos em bolhas circulares distribuídas igualmente ao redor (ângulo = `-90 + (360/N)*i`, N=nº de módulos visíveis, projetado numa elipse RX=44%/RY=35% do container).
 

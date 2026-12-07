@@ -96,6 +96,29 @@ const CSS = `
 .mln-cx-linha:hover .mln-cx-acoes, .mln-cx-linha:focus-within .mln-cx-acoes { opacity:1; pointer-events:auto; }
 .mln-cx-linha:hover .mln-cx-hora, .mln-cx-linha:focus-within .mln-cx-hora { opacity:0; }
 @media (hover: none) { .mln-cx-acoes { opacity:1; pointer-events:auto; } .mln-cx-hora { opacity:0; } }
+@media (max-width: 600px) {
+  .mln-mobile-resumo-grid { grid-template-columns:minmax(0,1fr) !important; }
+  .mln-mobile-resumo-card { grid-column:1 / -1 !important; }
+  .mln-cx-overlay { padding:0 !important; align-items:stretch !important; }
+  .mln-cx-dialog {
+    width:100% !important; height:100vh !important; height:100dvh !important; max-height:100dvh !important;
+    min-height:0 !important; border-radius:0 !important; border-left:0 !important; border-right:0 !important;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  .mln-cx-cabecalho { padding:calc(12px + env(safe-area-inset-top)) 14px 9px !important; gap:9px !important; }
+  .mln-cx-filtros { max-height:42vh; max-height:min(42dvh, 360px); overflow-y:auto; padding:0 12px 8px !important; gap:7px !important; }
+  .mln-cx-busca-status { flex-direction:column; align-items:stretch !important; gap:7px !important; }
+  .mln-cx-status { width:100%; box-sizing:border-box; }
+  .mln-cx-status button { flex:1; min-width:0; padding:6px 5px !important; font-size:11.5px !important; }
+  .mln-cx-rotulo { flex-basis:58px !important; font-size:10.5px !important; }
+  .mln-cx-filtro-linha { gap:6px !important; }
+  .mln-cx-acoes-massa { flex-wrap:wrap; gap:4px 8px !important; padding:2px 0; }
+  .mln-cx-acoes-massa button { padding:5px 2px !important; font-size:11px !important; }
+  .mln-cx-lista { padding:4px 8px calc(66px + env(safe-area-inset-bottom)) !important; }
+  .mln-cx-linha { gap:8px !important; padding:9px 5px !important; }
+  .mln-cx-meta { min-width:70px !important; }
+  .mln-cx-rodape { padding:8px 12px calc(10px + env(safe-area-inset-bottom)) !important; }
+}
 @keyframes mlnMenu { from { opacity:0; transform:translateY(-4px) scale(.97) } to { opacity:1; transform:none } }
 .mln-tile { transition: transform .28s cubic-bezier(.16,1,.3,1), box-shadow .28s, border-color .2s; }
 .mln-tile:active { transform: scale(.97) !important; }
@@ -899,7 +922,7 @@ const Pilula = ({ ativa, onClick, children, n, cor, pequena }) => (
 );
 
 const RotuloFiltro = ({ children }) => (
-  <span style={{ flex:'0 0 74px', fontSize:11.5, fontWeight:700, color:T.textT, paddingTop:7 }}>{children}</span>
+  <span className="mln-cx-rotulo" style={{ flex:'0 0 74px', fontSize:11.5, fontWeight:700, color:T.textT, paddingTop:7 }}>{children}</span>
 );
 
 /* ── Janela da caixa de entrada ───────────────────────────────────────────────
@@ -995,11 +1018,11 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
     color:T.text, fontSize:12.5, fontFamily:'var(--font-body)', padding:'0 10px', outline:'none', colorScheme: T.dark ? 'dark' : 'light' };
 
   return createPortal(
-    <div onClick={onFechar} role="presentation"
+    <div className="mln-cx-overlay" onClick={onFechar} role="presentation"
       style={{ position:'fixed', inset:0, zIndex:1000, background:'rgba(8,12,24,.45)', display:'flex',
         alignItems:'center', justifyContent:'center', padding:16, boxSizing:'border-box',
         fontFamily:'var(--font-body)', animation:'mlnFade .2s ease-out' }}>
-      <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Caixa de entrada"
+      <div className="mln-cx-dialog" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Caixa de entrada"
         style={{ width:'min(720px, 100%)', height:'min(780px, 92vh)', display:'flex', flexDirection:'column',
           background:T.surface, border:`1px solid ${T.border}`, borderRadius:26, boxShadow:'0 30px 80px rgba(0,0,0,.35)',
           overflow:'hidden', position:'relative', animation:'mlnJanela .32s cubic-bezier(.16,1,.3,1)',
@@ -1008,7 +1031,7 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
           '--mln-cx-hover': T.surfaceSub || 'rgba(0,0,0,.04)' }}>
 
         {/* Cabeçalho */}
-        <div style={{ display:'flex', alignItems:'center', gap:12, padding:'20px 22px 12px' }}>
+        <div className="mln-cx-cabecalho" style={{ display:'flex', alignItems:'center', gap:12, padding:'20px 22px 12px' }}>
           <IconeApp cor={COR_CAIXA} tam={38}>{IcoCaixa}</IconeApp>
           <div style={{ flex:1, minWidth:0 }}>
             <div style={{ fontSize:19, fontWeight:700, color:T.text, letterSpacing:'-.02em' }}>Caixa de entrada</div>
@@ -1024,9 +1047,9 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
         </div>
 
         {/* Filtros */}
-        <div style={{ padding:'0 22px 8px', borderBottom:`1px solid ${T.divider || T.border}`, display:'flex', flexDirection:'column', gap:8 }}>
+        <div className="mln-cx-filtros" style={{ padding:'0 22px 8px', borderBottom:`1px solid ${T.divider || T.border}`, display:'flex', flexDirection:'column', gap:8 }}>
           {/* Busca + status */}
-          <div style={{ display:'flex', gap:10, alignItems:'center', flexWrap:'wrap' }}>
+          <div className="mln-cx-busca-status" style={{ display:'flex', gap:10, alignItems:'center', flexWrap:'wrap' }}>
             <label style={{ flex:'1 1 220px', position:'relative', display:'flex', alignItems:'center' }}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={T.textT} strokeWidth="2" strokeLinecap="round"
                 style={{ position:'absolute', left:11, pointerEvents:'none' }}><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -1034,7 +1057,7 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
                 aria-label="Buscar nas mensagens"
                 style={{ ...campo, width:'100%', height:36, paddingLeft:34, borderRadius:12, fontSize:13 }}/>
             </label>
-            <div role="group" aria-label="Status" style={{ display:'flex', padding:3, borderRadius:12, background:T.surfaceSub || 'rgba(0,0,0,.05)' }}>
+            <div className="mln-cx-status" role="group" aria-label="Status" style={{ display:'flex', padding:3, borderRadius:12, background:T.surfaceSub || 'rgba(0,0,0,.05)' }}>
               {STATUS_CAIXA.map(st => {
                 const on = status === st.id;
                 return (
@@ -1048,7 +1071,7 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
           </div>
 
           {/* Categoria (+ subcategoria quando só uma está escolhida) */}
-          <div style={{ display:'flex', gap:8 }}>
+          <div className="mln-cx-filtro-linha" style={{ display:'flex', gap:8 }}>
             <RotuloFiltro>Categoria</RotuloFiltro>
             <div style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', gap:6 }}>
               <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
@@ -1070,7 +1093,7 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
           </div>
 
           {/* Período */}
-          <div style={{ display:'flex', gap:8 }}>
+          <div className="mln-cx-filtro-linha" style={{ display:'flex', gap:8 }}>
             <RotuloFiltro>Período</RotuloFiltro>
             <div style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', gap:6 }}>
               <div style={{ display:'flex', gap:6, flexWrap:'wrap', alignItems:'center' }}>
@@ -1097,7 +1120,7 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
           </div>
 
           {/* Resultado + ações em massa */}
-          <div style={{ display:'flex', alignItems:'center', gap:14, minHeight:30 }}>
+          <div className="mln-cx-acoes-massa" style={{ display:'flex', alignItems:'center', gap:14, minHeight:30 }}>
             <span style={{ fontSize:12, color:T.textT }}>
               {carregandoAntigas ? 'Buscando mensagens mais antigas…'
                 : `${visiveis.length} ${visiveis.length === 1 ? 'mensagem' : 'mensagens'}`}
@@ -1113,7 +1136,7 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
         </div>
 
         {/* Lista */}
-        <div className="mln-rolagem" style={{ flex:1, minHeight:0, overflowY:'auto', padding:'6px 12px 70px' }}>
+        <div className="mln-rolagem mln-cx-lista" style={{ flex:1, minHeight:0, overflowY:'auto', padding:'6px 12px 70px' }}>
           {visiveis.length === 0 ? (
             <div style={{ height:'100%', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:10, color:T.textT, textAlign:'center' }}>
               <div style={{ width:56, height:56, borderRadius:18, display:'flex', alignItems:'center', justifyContent:'center',
@@ -1159,7 +1182,7 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
                         lineHeight:1.3, overflow:'hidden', display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical' }}>{it.titulo}</span>
                       <span style={{ display:'block', fontSize:12, color:T.textT, marginTop:2, ...umaLinha }}>{it.sub}</span>
                     </span>
-                    <span style={{ flexShrink:0, position:'relative', minWidth:78, display:'flex', justifyContent:'flex-end' }}>
+                    <span className="mln-cx-meta" style={{ flexShrink:0, position:'relative', minWidth:78, display:'flex', justifyContent:'flex-end' }}>
                       <span className="mln-cx-hora" style={{ fontSize:11.5, color:T.textT, fontVariantNumeric:'tabular-nums', whiteSpace:'nowrap' }}>
                         {grupoDia(it.quando) === 'Hoje' ? quandoTxt(it.quando) : dataHora(it.quando)}
                       </span>
@@ -1202,7 +1225,7 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
         </div>
 
         {/* Rodapé: aviso honesto sobre o que "excluir" faz + desfazer */}
-        <div style={{ position:'absolute', left:0, right:0, bottom:0, padding:'10px 22px 14px', display:'flex', alignItems:'center',
+        <div className="mln-cx-rodape" style={{ position:'absolute', left:0, right:0, bottom:0, padding:'10px 22px 14px', display:'flex', alignItems:'center',
           justifyContent:'center', background:`linear-gradient(to top, ${T.surface} 60%, transparent)`, pointerEvents:'none' }}>
           {desfazer ? (
             <div key={desfazer.ids.join()} style={{ pointerEvents:'auto', display:'flex', alignItems:'center', gap:14, padding:'9px 10px 9px 16px',
@@ -1437,6 +1460,241 @@ export const AtalhosRapidosMobile = ({ authUser, onSelect, tarefasPermitidas, ag
       </section>
       {caixaAberta && <CaixaJanela caixa={caixa} expandidoInicial={expandido}
         onFechar={() => { setCaixaAberta(false); setExpandido(null); }} onAbrirItem={abrirItemCaixa}/>}
+    </>
+  );
+};
+
+export const PainelInicialMobile = ({ authUser, onSelect, tarefasPermitidas, agendaPermitida,
+  onAbrirPerfil, onAbrirConfiguracoes }) => {
+  const ocultos = usePaineisOcultos();
+  const mostrarTarefas = tarefasPermitidas && !ocultos.tarefas;
+  const mostrarAgenda = agendaPermitida && !ocultos.eventos;
+  const mostrarCaixa = !ocultos.caixa;
+  const tarefas = useTarefasHoje(authUser, mostrarTarefas);
+  const agenda = useProximosEventos(2, mostrarAgenda);
+  const caixa = useCaixaEntrada(authUser, mostrarCaixa);
+  const [fixada, alternarFixacao] = useTarefasFixadas();
+  const [caixaAberta, setCaixaAberta] = useState(false);
+  const [expandido, setExpandido] = useState(null);
+  const pendentes = tarefas.itens.filter(item => !item.feita).length;
+  const progresso = tarefas.total ? Math.round((tarefas.feitas / tarefas.total) * 100) : 0;
+  const ultimaNotificacao = caixa.itens.find(item => !item.lido) || caixa.itens[0];
+  const glass = {
+    border:'1px solid rgba(255,255,255,.82)',
+    background:T.dark ? 'linear-gradient(145deg,rgba(74,94,116,.58),rgba(39,55,74,.48))'
+      : 'linear-gradient(145deg,rgba(255,255,255,.86),rgba(239,248,255,.62))',
+    backdropFilter:'blur(18px) saturate(1.3)', WebkitBackdropFilter:'blur(18px) saturate(1.3)',
+    boxShadow:'0 12px 30px rgba(64,130,174,.12), inset 0 1px 4px rgba(255,255,255,.94)',
+  };
+  const abrirDestino = (item) => {
+    caixa.marcarLido(item.id);
+    if (item.tipo === 'convite' && conviteRecente(item)) setPendingJoin(item.jogo, item.sala);
+    if (item.tipo === 'lista_compartilhada') setPendingListInvite(item.shareId);
+    setCaixaAberta(false);
+    onSelect(item.destino[0], item.destino[1]);
+  };
+  useEffect(() => {
+    const abrir = () => setCaixaAberta(true);
+    window.addEventListener('uniko-mobile-caixa-abrir', abrir);
+    return () => window.removeEventListener('uniko-mobile-caixa-abrir', abrir);
+  }, []);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('uniko-mobile-caixa-contagem', { detail:caixa.naoLidos }));
+  }, [caixa.naoLidos]);
+  const nav = [
+    {label:'Início', onClick:()=>window.scrollTo({top:0, behavior:'smooth'}),
+      icon:<><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></>},
+    {label:'Perfil', onClick:onAbrirPerfil,
+      icon:<><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></>},
+    {label:'Notificações', onClick:()=>setCaixaAberta(true),
+      icon:<><path d="M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></>},
+    {label:'Configurações', onClick:onAbrirConfiguracoes,
+      icon:<><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33H15a1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51h-.09a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l-.06-.06a1.65 1.65 0 00.33-1.82v-.09a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1v-.09a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h.09a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51h.09a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.09a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></>},
+  ];
+
+  return (
+    <>
+      <section aria-label="Resumo do dia" style={{padding:'16px 16px 126px', display:'flex', flexDirection:'column', gap:14}}>
+        <div className="mln-mobile-resumo-grid" style={{display:'grid', gridTemplateColumns:'repeat(2,minmax(0,1fr))', gap:12}}>
+          {mostrarTarefas && (
+            <div role="button" tabIndex={0} onClick={() => onSelect('colaborador', 'lembretes')}
+              onKeyDown={(event) => {
+                if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                  event.preventDefault();
+                  onSelect('colaborador', 'lembretes');
+                }
+              }}
+              className="mln-mobile-resumo-card"
+              style={{...glass, minWidth:0, minHeight:174, position:'relative', overflow:'hidden',
+                padding:'15px 13px', borderRadius:25, display:'flex', flexDirection:'column',
+                alignItems:'stretch', gap:9, textAlign:'left', color:T.text, cursor:'pointer',
+                gridColumn:!mostrarCaixa ? 'span 2' : undefined,
+                fontFamily:'var(--font-body)', WebkitTapHighlightColor:'transparent'}}>
+              <span style={{display:'flex', alignItems:'center', gap:8}}>
+                <span style={{width:44, height:44, flexShrink:0, display:'grid', placeItems:'center',
+                  borderRadius:16, background:'linear-gradient(145deg,#53E5E3,#09AEBB)',
+                  color:'#fff', boxShadow:'0 6px 14px rgba(8,181,190,.28)'}}>
+                  <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+                  </svg>
+                </span>
+                <span style={{minWidth:0, flex:1}}>
+                  <strong style={{display:'block', fontSize:14.5, lineHeight:1.15}}>Tarefas de hoje</strong>
+                  <span style={{display:'block', marginTop:3, fontSize:11.5, color:T.textS, ...umaLinha}}>
+                    {tarefas.carregando ? 'Carregando…' : tarefas.erro ? 'Falha ao carregar'
+                      : !tarefas.total ? 'Nenhuma tarefa hoje'
+                        : pendentes ? `${pendentes} pendente${pendentes === 1 ? '' : 's'}` : 'Tudo feito hoje!'}
+                  </span>
+                </span>
+                <button type="button" aria-label={fixada ? 'Desafixar tarefas' : 'Fixar tarefas'}
+                  onClick={(event) => { event.stopPropagation(); alternarFixacao(); }}
+                  style={{width:28, height:28, flexShrink:0, borderRadius:'50%', background:'rgba(255,255,255,.62)',
+                    color:T.textT, display:'grid', placeItems:'center', border:0, cursor:'pointer'}}>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M16 3l5 5-4 1-3 4v5l-2 2-2-6-5-5 2-2 5 1 4-3z"/>
+                  </svg>
+                </button>
+              </span>
+              <strong style={{fontSize:32, lineHeight:1, letterSpacing:'-.04em'}}>
+                {tarefas.carregando ? '—' : `${progresso}%`}
+              </strong>
+              <span style={{height:10, position:'relative', marginRight:!tarefas.carregando && progresso === 100 ? 17 : 0,
+                overflow:'visible', borderRadius:10, background:'rgba(105,173,199,.18)',
+                boxShadow:'inset 0 1px 2px rgba(39,109,145,.08)'}}>
+                <span style={{display:'block', width:`${tarefas.carregando ? 0 : progresso}%`, height:'100%',
+                  borderRadius:10, background:'linear-gradient(90deg,#28D3D7,#00AAB8)',
+                  boxShadow:'0 1px 6px rgba(0,178,192,.35)', transition:'width .5s ease'}}/>
+                {!tarefas.carregando && progresso === 100 && (
+                  <span aria-hidden="true" style={{position:'absolute', right:-17, top:'50%', transform:'translateY(-50%)',
+                    zIndex:1, width:34, height:34, borderRadius:'50%', display:'grid', placeItems:'center', color:'#fff',
+                    background:'linear-gradient(145deg,#36DADD,#08AAB9)', border:'3px solid rgba(255,255,255,.86)',
+                    boxShadow:'0 4px 11px rgba(0,164,179,.28)', fontSize:18, fontWeight:800}}>✓</span>
+                )}
+              </span>
+            </div>
+          )}
+          {mostrarCaixa && (
+            <button className="mln-mobile-resumo-card" onClick={() => setCaixaAberta(true)}
+              style={{...glass, minWidth:0, minHeight:174, position:'relative', overflow:'hidden',
+                padding:'15px 13px', borderRadius:25, display:'flex', flexDirection:'column',
+                alignItems:'stretch', gap:12, textAlign:'left', color:T.text, cursor:'pointer',
+                gridColumn:!mostrarTarefas ? 'span 2' : undefined,
+                fontFamily:'var(--font-body)', WebkitTapHighlightColor:'transparent'}}>
+              <span style={{display:'flex', alignItems:'center', gap:8}}>
+                <span style={{width:44, height:44, flexShrink:0, display:'grid', placeItems:'center',
+                  borderRadius:16, background:'linear-gradient(145deg,#B693FF,#7445E8)',
+                  color:'#fff', boxShadow:'0 6px 14px rgba(117,72,232,.28)'}}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/>
+                  </svg>
+                </span>
+                <strong style={{minWidth:0, flex:1, fontSize:14.5, lineHeight:1.15}}>Caixa de entrada</strong>
+              </span>
+              <span style={{minWidth:0, marginTop:'auto'}}>
+                <strong style={{display:'block', fontSize:27, lineHeight:1.1, letterSpacing:'-.035em'}}>
+                  {caixa.naoLidos > 99 ? '99+' : caixa.naoLidos}
+                </strong>
+                <span style={{display:'block', marginTop:3, color:T.textS, fontSize:12}}>
+                  {caixa.naoLidos === 1 ? 'nova mensagem' : 'novas mensagens'}
+                </span>
+              </span>
+              {caixa.naoLidos > 0 && (
+                <span style={{position:'absolute', right:13, top:13, minWidth:24, height:24,
+                  padding:'0 6px', boxSizing:'border-box', borderRadius:12, display:'grid', placeItems:'center',
+                  color:'#fff', background:'#FF4F78', fontSize:11, fontWeight:800}}>
+                  {caixa.naoLidos > 99 ? '99+' : caixa.naoLidos}
+                </span>
+              )}
+              {ultimaNotificacao && (
+                <span style={{display:'block', width:'100%', ...umaLinha, fontSize:10.5, color:T.textT}}>
+                  {ultimaNotificacao.titulo}
+                </span>
+              )}
+            </button>
+          )}
+        </div>
+        {mostrarAgenda && (
+          <section style={{...glass, padding:14, borderRadius:25, color:T.text}}>
+            <button onClick={() => onSelect('colaborador', 'eventos')}
+              style={{width:'100%', display:'flex', alignItems:'center', gap:10, border:0, padding:0,
+                background:'transparent', textAlign:'left', color:T.text, cursor:'pointer'}}>
+              <span style={{width:44, height:44, flexShrink:0, display:'grid', placeItems:'center',
+                borderRadius:16, background:'linear-gradient(145deg,#FF91B7,#F04483)', color:'#fff',
+                boxShadow:'0 6px 14px rgba(240,68,131,.24)'}}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="4" width="18" height="17" rx="2.5"/><path d="M16 2v4M8 2v4M3 9h18"/>
+                </svg>
+              </span>
+              <span style={{minWidth:0, flex:1}}>
+                <strong style={{display:'block', fontSize:18, lineHeight:1.2}}>Agenda</strong>
+                <span style={{fontSize:11.5, color:T.textS}}>Próximos compromissos</span>
+              </span>
+              <span style={{fontSize:11, fontWeight:700, color:T.blue || T.gold, whiteSpace:'nowrap'}}>Ver agenda ›</span>
+            </button>
+            <div style={{display:'flex', flexDirection:'column', gap:7, marginTop:12}}>
+              {agenda === null ? (
+                <div style={{padding:13, color:T.textS, fontSize:12.5}}>Carregando próximos compromissos…</div>
+              ) : agenda.length ? agenda.map(evento => {
+                const data = evento.event_date ? new Date(`${evento.event_date}T12:00:00`) : null;
+                return (
+                  <button key={evento.id} onClick={() => onSelect('colaborador', 'eventos')}
+                    style={{minWidth:0, width:'100%', display:'flex', alignItems:'center', gap:9,
+                      padding:'8px 9px', border:'1px solid rgba(140,179,224,.22)', borderRadius:19,
+                      background:'rgba(255,255,255,.36)', color:T.text, textAlign:'left', cursor:'pointer'}}>
+                    <span style={{width:55, minHeight:49, flexShrink:0, display:'flex', flexDirection:'column',
+                      alignItems:'center', justifyContent:'center', borderRadius:14,
+                      background:'rgba(131,187,230,.16)', lineHeight:1.05}}>
+                      <strong style={{fontSize:19}}>{data ? data.toLocaleDateString('pt-BR', {day:'2-digit'}) : '—'}</strong>
+                      <span style={{marginTop:3, fontSize:9.5, fontWeight:800, letterSpacing:'.06em'}}>
+                        {data ? data.toLocaleDateString('pt-BR', {month:'short'}).replace('.', '').toUpperCase() : ''}
+                      </span>
+                    </span>
+                    <span style={{width:8, height:8, flexShrink:0, borderRadius:'50%', background:'#9B61F2'}}/>
+                    <span style={{minWidth:0, flex:1}}>
+                      <strong style={{display:'block', fontSize:13, lineHeight:1.25, ...umaLinha}}>{evento.title}</strong>
+                      <span style={{display:'block', marginTop:3, fontSize:11, color:T.textS, ...umaLinha}}>
+                        {evento.type || 'Evento'} · {evento.event_time || 'Dia todo'}
+                      </span>
+                    </span>
+                    <span aria-hidden="true" style={{width:28, height:28, flexShrink:0, display:'grid',
+                      placeItems:'center', borderRadius:'50%', background:'rgba(255,255,255,.66)',
+                      boxShadow:'0 3px 8px rgba(60,112,151,.10)', fontSize:19}}>›</span>
+                  </button>
+                );
+              }) : <div style={{padding:13, color:T.textS, fontSize:12.5}}>Nenhum compromisso próximo.</div>}
+            </div>
+          </section>
+        )}
+      </section>
+      <nav aria-label="Navegação principal" style={{position:'fixed', zIndex:30, left:18, right:18,
+        bottom:'calc(12px + env(safe-area-inset-bottom))', display:'grid', gridTemplateColumns:'repeat(4,1fr)',
+        padding:'8px 6px', borderRadius:28, ...glass,
+        boxShadow:'0 10px 32px rgba(53,115,158,.18), inset 0 1px 4px rgba(255,255,255,.98)'}}>
+        {nav.map((item, index) => (
+          <button key={item.label} onClick={item.onClick} aria-current={index === 0 ? 'page' : undefined}
+            style={{position:'relative', minWidth:0, minHeight:58, display:'flex', flexDirection:'column',
+              alignItems:'center', justifyContent:'center', gap:3, border:0, borderRadius:18,
+              background:index === 0 ? 'rgba(255,255,255,.55)' : 'transparent',
+              color:index === 0 ? (T.blue || T.gold) : T.textS,
+              fontFamily:'var(--font-body)', fontSize:10, fontWeight:index === 0 ? 750 : 600,
+              cursor:'pointer', WebkitTapHighlightColor:'transparent'}}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{item.icon}</svg>
+            {item.label === 'Notificações' && caixa.naoLidos > 0 && (
+              <span style={{position:'absolute', top:2, left:'58%', width:7, height:7,
+                borderRadius:'50%', background:'#FF4FA3'}}/>
+            )}
+            <span>{item.label}</span>
+            {index === 0 && <span style={{position:'absolute', bottom:-1, width:'70%', height:3,
+              borderRadius:4, background:'linear-gradient(90deg,#54E5EA,#00B8CF)'}}/>}
+          </button>
+        ))}
+      </nav>
+      {caixaAberta && <CaixaJanela caixa={caixa} expandidoInicial={expandido}
+        onFechar={() => { setCaixaAberta(false); setExpandido(null); }} onAbrirItem={abrirDestino}/>}
     </>
   );
 };

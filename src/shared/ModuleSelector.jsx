@@ -6,7 +6,8 @@ import { SettingsModal } from './SettingsModal';
    A órbita — o anel de bolhas com o Uniko no meio — saiu em set/2026; o
    código dela está no histórico do git (antes do commit que tirou o
    interruptor do Dashboard RH). No celular os módulos ficam num carrossel horizontal com profundidade. */
-import { AtalhosRapidosMobile, MenuLayoutNovo, WIDGETS_NOVO } from './MenuLayoutNovo';
+import { PainelInicialMobile, MenuLayoutNovo, WIDGETS_NOVO } from './MenuLayoutNovo';
+import { UnikoBrandArt } from './UnikoBrand';
 /* O catálogo de atalhos são as próprias abas internas dos módulos (Portal,
    Prisma Store, Central Alexa, Oficina Estelar) — reunidas em shared/atalhos.jsx
    a partir das listas que cada módulo exporta, sem cópia local. */
@@ -260,6 +261,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
   const ignorarCliqueCarrossel = useRef(false);
   const [showSettings, setShowSettings] = useState(false);
   const [menuMobile, setMenuMobile] = useState(false);   // menu do ⚙ no celular
+  const [notificacoesNaoLidas, setNotificacoesNaoLidas] = useState(0);
   // Em qual aba o modal de configurações abre: 'theme' (cor do sistema) ou
   // 'account' (senha/dados). Cada uma tem o seu botão no card.
   const [painelConfig, setPainelConfig] = useState('theme');
@@ -268,6 +270,11 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
   });
   useEffect(() => { applyTheme(activeTheme); }, [activeTheme]);
   useEffect(() => onThemeChange(setActiveTheme), []);
+  useEffect(() => {
+    const atualizar = (event) => setNotificacoesNaoLidas(Number(event.detail) || 0);
+    window.addEventListener('uniko-mobile-caixa-contagem', atualizar);
+    return () => window.removeEventListener('uniko-mobile-caixa-contagem', atualizar);
+  }, []);
   const handleTheme = (key) => { setActiveTheme(key); localStorage.setItem('ch_theme', key); };
   const [reorderMode, setReorderMode] = useState(false);
   const [order, setOrder]   = useState(() => loadModuleOrder(authUser));
@@ -690,36 +697,84 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
           ))}
         </div>
 
-        {/* Top bar: wordmark + chip de perfil (toca pra editar) */}
-        <div style={{padding:'calc(16px + env(safe-area-inset-top)) 16px 2px', display:'flex', alignItems:'flex-start', justifyContent:'space-between'}}>
-          <div>
-            <div style={{fontFamily:'var(--font-brand)', fontSize:36, fontWeight:700,
-              color:T.text, letterSpacing:'.07em'}}><UnikoName/></div>
-            <div style={{fontSize:13, color:T.textT, letterSpacing:'.11em',
-              textTransform:'uppercase', marginTop:3}}>Sistema Corporativo</div>
-          </div>
+        {/* Cabeçalho com marca, notificações e perfil. */}
+        <div style={{padding:'calc(16px + env(safe-area-inset-top)) 22px 2px', display:'flex', alignItems:'center', justifyContent:'space-between', gap:12}}>
+          <UnikoBrandArt legenda="Sistema Corporativo" tamanhoLogo={42} alturaNome={23} tamanhoLegenda={7.5}/>
           {authUser && (
-            <div onClick={()=>onSelect('colaborador','dados')} title="Editar perfil"
-              style={{display:'flex', alignItems:'center', gap:8, cursor:'pointer'}}>
-              <AvatarCircle name={authUser.name} photo={userPhoto} size={34} fontSize={12} rounded="10px"/>
-              <div>
-                <div style={{fontSize:12.5, fontWeight:700, color:T.text, lineHeight:1.25, maxWidth:90,
+            <div style={{display:'flex', alignItems:'center', gap:10}}>
+              <button onClick={() => window.dispatchEvent(new Event('uniko-mobile-caixa-abrir'))} title="Notificações"
+                style={{position:'relative', width:44, height:44, borderRadius:16, border:`1px solid ${T.border}`,
+                  background:'rgba(255,255,255,.62)', color:T.text, display:'grid', placeItems:'center',
+                  boxShadow:'0 7px 20px rgba(67,125,164,.10), inset 0 1px 3px rgba(255,255,255,.95)',
+                  cursor:'pointer', WebkitTapHighlightColor:'transparent'}}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>
+                </svg>
+                {notificacoesNaoLidas > 0 && <span style={{position:'absolute', right:4, top:4,
+                  minWidth:8, height:8, padding:notificacoesNaoLidas > 9 ? '0 4px' : 0,
+                  borderRadius:8, background:'#FF4FA3', boxShadow:'0 0 0 2px rgba(255,255,255,.9)',
+                  color:'#fff', fontSize:8, fontWeight:800, display:'grid', placeItems:'center'}}>
+                  {notificacoesNaoLidas > 9 ? notificacoesNaoLidas > 99 ? '99+' : notificacoesNaoLidas : ''}
+                </span>}
+              </button>
+              <div onClick={()=>onSelect('colaborador','dados')} title="Abrir perfil"
+                style={{display:'flex', alignItems:'center', gap:8, cursor:'pointer'}}>
+                <AvatarCircle name={authUser.name} photo={userPhoto} size={42} fontSize={14} rounded="50%"/>
+                <div>
+                <div style={{fontSize:13, fontWeight:750, color:T.text, lineHeight:1.2, maxWidth:100,
                   overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap'}}>{nomeChamado(authUser.name)}</div>
-                <div style={{fontSize:9.5, color:T.gold, fontWeight:700}}>
+                <div style={{fontSize:11.5, color:T.blue || T.gold, fontWeight:700, marginTop:2}}>
                   {isAdmin?'Admin':isModerador?'Moderador':'Colaborador'}
                 </div>
+              </div>
               </div>
             </div>
           )}
         </div>
+
+        <section style={{position:'relative', minHeight:184, margin:'10px 20px 14px', display:'flex',
+          alignItems:'center', overflow:'hidden'}}>
+          <div style={{position:'relative', zIndex:1, maxWidth:'70%', padding:'12px 0'}}>
+            <div style={{fontSize:'clamp(23px, 6vw, 30px)', fontWeight:500, color:T.textS, lineHeight:1.1}}>
+              {new Date().getHours() < 5 ? 'Boa noite' : new Date().getHours() < 12 ? 'Bom dia' : new Date().getHours() < 18 ? 'Boa tarde' : 'Boa noite'},
+            </div>
+            <div style={{fontSize:'clamp(34px, 9vw, 48px)', fontWeight:850, color:T.text,
+              lineHeight:1.04, letterSpacing:'-.04em', textDecoration:'underline',
+              textDecorationColor:T.blue || T.gold, textDecorationThickness:2,
+              textUnderlineOffset:8, overflowWrap:'anywhere'}}>
+              {nomeChamado(authUser?.name || 'Visitante')}!
+            </div>
+            <div style={{fontSize:14, color:T.textS, marginTop:15, lineHeight:1.4}}>
+              Bem-vindo ao seu ambiente corporativo.
+            </div>
+          </div>
+          <img src="/Uniko.png" alt="" aria-hidden="true"
+            style={{position:'absolute', right:-4, bottom:0, width:'46%', maxWidth:220, height:178,
+              objectFit:'contain', objectPosition:'bottom right', filter:'drop-shadow(0 10px 16px rgba(61,124,165,.16))',
+              pointerEvents:'none'}}/>
+        </section>
 
         {/* Título · "⚙" abre o menu.
             A seta "<" que ficava à esquerda saiu: ela DESLOGAVA. Um chevron
             apontando pra trás promete "voltar uma tela", e esta é a primeira
             tela depois do login — não há pra onde voltar. Quem quer sair usa
             "Sair" no menu, escrito. */}
-        <div style={{padding:'20px 16px 2px', display:'flex', alignItems:'center', gap:10}}>
-          <div style={{fontFamily:'var(--font-brand)', fontSize:26, fontWeight:800, color:T.text, flex:1}}>Módulos</div>
+        <div style={{margin:'0 16px', padding:'18px 14px 14px', borderRadius:28,
+          border:`1px solid rgba(255,255,255,.78)`,
+          background:T.dark ? 'linear-gradient(145deg,rgba(74,94,116,.56),rgba(39,55,74,.48))'
+            : 'linear-gradient(145deg,rgba(255,255,255,.82),rgba(239,248,255,.58))',
+          backdropFilter:'blur(18px) saturate(1.3)', WebkitBackdropFilter:'blur(18px) saturate(1.3)',
+          boxShadow:'0 16px 40px rgba(64,130,174,.13), inset 0 1px 4px rgba(255,255,255,.96)'}}>
+        <div style={{padding:'0 4px 8px', display:'flex', alignItems:'center', gap:8}}>
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={T.blue || T.gold}
+            strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/>
+            <rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>
+          </svg>
+          <div style={{fontFamily:'var(--font-brand)', fontSize:'clamp(23px, 6.8vw, 28px)', fontWeight:800, color:T.text}}>Módulos</div>
+          <span style={{height:1, flex:1, minWidth:5, background:T.border}}/>
+          <div style={{maxWidth:80, fontSize:11, lineHeight:1.25, color:T.textS, textAlign:'right'}}>Escolha um módulo<br/>para continuar</div>
           {/* O menu precisa nascer DENTRO deste invólucro posicionado. Solto,
               o `position:absolute` dele resolvia contra a raiz da página e ele
               aparecia grudado no topo da tela — por baixo da status bar do
@@ -822,9 +877,9 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
             onPointerMove={acompanharGestoCarrossel}
             onPointerUp={finalizarGestoCarrossel}
             onPointerCancel={() => { gestoCarrossel.current = null; setCarrosselArraste(0); }}>
-            <div style={{position:'relative', height:'min(calc(84vw + 10px), 440px)', transformStyle:'preserve-3d'}}>
+            <div style={{position:'relative', height:'min(calc(80vw + 10px), 440px)', transformStyle:'preserve-3d'}}>
               <div aria-hidden="true" style={{position:'absolute', left:'50%', top:-16,
-                width:'min(calc(84vw + 32px), 422px)', aspectRatio:'1', borderRadius:'50%',
+                width:'min(calc(70vw + 32px), 390px)', aspectRatio:'1', borderRadius:'50%',
                 transform:'translateX(-50%)', pointerEvents:'none', zIndex:0,
                 border:T.dark ? '8px solid rgba(151,205,232,.12)' : '8px solid rgba(145,201,232,.2)',
                 background:T.dark ? 'rgba(132,187,218,.04)' : 'rgba(255,255,255,.16)',
@@ -855,9 +910,9 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
                     }}
                     aria-label={selecionado ? `Abrir ${m.label}` : `Selecionar ${m.label}`}
                     aria-pressed={selecionado}
-                    style={{position:'absolute', left:'50%', top:selecionado ? 0 : '8%',
-                      width:selecionado ? 'min(84vw, 390px)' : 'min(68vw, 286px)',
-                      height:selecionado ? 'min(84vw, 390px)' : 'min(68vw, 286px)',
+                    style={{position:'absolute', left:'50%', top:'50%',
+                      width:selecionado ? 'min(70vw, 350px)' : 'min(46vw, 220px)',
+                      height:selecionado ? 'min(70vw, 350px)' : 'min(46vw, 220px)',
                       boxSizing:'border-box', minWidth:0, display:'flex', flexDirection:'column',
                       alignItems:'center', justifyContent:'center', gap:selecionado ? 13 : 8,
                       padding:selecionado ? '20px 14px' : '15px 10px',
@@ -873,10 +928,10 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
                       overflow:'hidden',
                       zIndex:selecionado ? 3 : 1,
                       transform:selecionado
-                        ? 'translateX(-50%) rotateY(0deg) scale(1)'
+                        ? 'translate(-50%,-50%) rotateY(0deg) scale(1)'
                         : posicao < 0
-                          ? 'translateX(-140%) rotateY(12deg) scale(.96)'
-                          : 'translateX(40%) rotateY(-12deg) scale(.96)',
+                          ? 'translate(-112%,-50%) rotateY(12deg) scale(.96)'
+                          : 'translate(12%,-50%) rotateY(-12deg) scale(.96)',
                       transformOrigin:'center center', transformStyle:'preserve-3d',
                       backfaceVisibility:'hidden',
                       transition:'transform 520ms cubic-bezier(.22,.75,.25,1), box-shadow 300ms ease, border-color 300ms ease, opacity 300ms ease',
@@ -987,10 +1042,13 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
         </div>
         )}
 
+        </div>
+
         {!reorderMode && !atalhoMode && (
-          <AtalhosRapidosMobile authUser={authUser} onSelect={onSelect}
+          <PainelInicialMobile authUser={authUser} onSelect={onSelect}
             tarefasPermitidas={abaPermitidaTela('colaborador', 'lembretes')}
             agendaPermitida={abaPermitidaTela('colaborador', 'eventos')}
+            onAbrirPerfil={() => onSelect('colaborador', 'dados')}
             onAbrirConfiguracoes={() => { setPainelConfig('theme'); setShowSettings(true); }}/>
         )}
 
