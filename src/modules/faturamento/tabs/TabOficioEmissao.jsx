@@ -33,7 +33,7 @@ const OBJETO_PADRAO =
 
 const MODELOS = [
   { id: 'eusebio', titulo: 'Modelo Eusébio', sub: 'O ofício de sempre: papel timbrado 7SERV, rúbrica, contrato e objeto do contrato.' },
-  { id: 'piaui', titulo: 'Modelo Juazeiro do Piauí', sub: 'Requerimento de Pagamento: secretaria, tipo de faturamento, período e vencimento.' },
+  { id: 'piaui', titulo: 'Modelo de Parnaíba', sub: 'Requerimento de Pagamento: secretaria, tipo de faturamento, período e vencimento.' },
   { id: 'aquiraz', titulo: 'Modelo Câmara de Aquiraz', sub: 'Relatório de Execução dos Serviços com papel timbrado 7SERV, período, valor das operações e quantidade de transações.' },
   { id: 'detran', titulo: 'Modelo DETRAN', sub: 'Comunicação para duas notas do mesmo mês; o número e o assunto vêm da competência e a data é a emissão de hoje.' },
 ];
