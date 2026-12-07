@@ -749,9 +749,8 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
               Bem-vindo ao seu ambiente corporativo.
             </div>
           </div>
-          <img src="/Uniko.png" alt="" aria-hidden="true"
+          <div data-uniko-assistant-home-anchor="" aria-hidden="true"
             style={{position:'absolute', right:-4, bottom:0, width:'46%', maxWidth:220, height:178,
-              objectFit:'contain', objectPosition:'bottom right', filter:'drop-shadow(0 10px 16px rgba(61,124,165,.16))',
               pointerEvents:'none'}}/>
         </section>
 
@@ -924,14 +923,14 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
                       boxShadow:selecionado
                         ? `0 20px 48px ${T.dark ? 'rgba(0,0,0,.24)' : 'rgba(62,123,164,.18)'}, 0 0 0 5px ${T.dark ? 'rgba(165,215,239,.08)' : 'rgba(133,194,225,.12)'}, inset 0 2px 7px rgba(255,255,255,.92), inset 0 -12px 24px rgba(98,159,194,.11)`
                         : `0 12px 28px ${T.dark ? 'rgba(0,0,0,.18)' : 'rgba(62,123,164,.08)'}, inset 0 1px 5px rgba(255,255,255,.78)`,
-                      opacity:selecionado ? 1 : .78,
+                      opacity:selecionado ? 1 : .9,
                       overflow:'hidden',
                       zIndex:selecionado ? 3 : 1,
                       transform:selecionado
                         ? 'translate(-50%,-50%) rotateY(0deg) scale(1)'
                         : posicao < 0
-                          ? 'translate(-112%,-50%) rotateY(12deg) scale(.96)'
-                          : 'translate(12%,-50%) rotateY(-12deg) scale(.96)',
+                          ? 'translate(calc(-100% - min(35vw, 175px) - 20px),-50%) rotateY(12deg) scale(.94)'
+                          : 'translate(calc(min(35vw, 175px) + 20px),-50%) rotateY(-12deg) scale(.94)',
                       transformOrigin:'center center', transformStyle:'preserve-3d',
                       backfaceVisibility:'hidden',
                       transition:'transform 520ms cubic-bezier(.22,.75,.25,1), box-shadow 300ms ease, border-color 300ms ease, opacity 300ms ease',

@@ -1,11 +1,11 @@
 // src/shared/UnikoAssistant.jsx
-// Assistente robô UNIKO — fixo no canto inferior esquerdo, flutua de leve, pisca, e ao
+// Assistente robô UNIKO — posição flutuante contextual, flutua de leve, pisca, e ao
 // falar/interagir expande um pouco e mostra um balão de fala COM ANIMAÇÃO DE DIGITAÇÃO.
 // A imagem (sprite) troca conforme a interação: alarme/lembrete, atenção (RH), alexa, wave,
 // prisma comum/premium. A cada 10s solta uma DICA aleatória do sistema (com o sprite do tema).
 // Responde via FAQ curada (answerQuery — ÚNICO ponto a trocar por IA depois) e cria lembretes
 // reais (tabela reminders). Voca os avisos/lembretes que chegam (prop `notif`).
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { T } from '../contexts/theme';
 import { supabase as _supabase, SERVER_URL } from '../contexts/user';
 import { loadMissionProgress, loadMissionDefs, GAME_LABEL } from './prismaMissions';
@@ -466,6 +466,20 @@ const loadDock = () => {
   return { side: 'left', yPct: 1 }; // default: canto inferior esquerdo
 };
 const saveDock = (d) => { try { localStorage.setItem(POS_KEY, JSON.stringify(d)); } catch {} };
+const positionAssistant = (inHome, inPortal, icon, margin) => {
+  if (inHome && typeof document !== 'undefined') {
+    const anchor = document.querySelector('[data-uniko-assistant-home-anchor]');
+    if (anchor) {
+      const rect = anchor.getBoundingClientRect();
+      return clampPixels({
+        x: rect.left + rect.width / 2 - icon / 2,
+        y: rect.top + rect.height / 2 - icon / 2,
+      }, icon, margin);
+    }
+  }
+  const dock = loadDock();
+  return dockToPixels(inPortal && dock.side === 'left' ? { ...dock, side:'right' } : dock, icon, margin);
+};
 
 /* ── "Minhas mensagens" do Blog Secreto — persistido em localStorage POR USUÁRIO, senão
    um F5 esquecia quais mensagens eram suas (voltavam mostrando como "ANÔNIMO" mesmo sendo
@@ -541,7 +555,7 @@ const UnikoFace = ({ size, src, talking, skin }) => {
   );
 };
 
-const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false }) => {
+const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inHome = false }) => {
   const lerFixado = () => { try { return localStorage.getItem('uniko_assistente_fixado') === '1'; } catch { return false; } };
   const [fixado, setFixado] = useState(lerFixado);         // painel fixo: fica aberto, sem fechar sozinho
   const fixadoRef = useRef(fixado); fixadoRef.current = fixado;
@@ -606,10 +620,14 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false }) =
      efeito visível ponta a ponta). */
   const MOBILE_ICON_MIN = 38, MOBILE_ICON_MAX = 182, MOBILE_ICON_BASE = 58;
   const skinIcon = skin.iconSize || 84;
-  const ICON = isMobile
+  const iconPadrao = isMobile
     ? Math.round(Math.min(MOBILE_ICON_MAX, Math.max(MOBILE_ICON_MIN,
         MOBILE_ICON_BASE * Math.min(1.25, Math.max(0.85, skinIcon / 84)) * effectiveScale)))
     : Math.round(skinIcon * effectiveScale);
+  // No hero, expande para preencher o espaço reservado à antiga ilustração.
+  const iconExpandidoInicial = Math.min(250, Math.max(100,
+    Math.round(window.innerWidth * (isMobile ? 0.2 : 0.18))));
+  const ICON = inHome ? iconExpandidoInicial : iconPadrao;
   // A margem das bordas acompanha o tamanho que o robô REALMENTE ficou.
   const MARGIN = Math.max(8, Math.round((skin.edgeMargin ?? 12) * (ICON / skinIcon)));
 
@@ -689,6 +707,7 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false }) =
   const dragRef = useRef(null);   // { sx, sy, ox, oy, moved } enquanto arrasta
   const openRef = useRef(open);   openRef.current = open;
   const inPortalRef = useRef(inPortal); inPortalRef.current = inPortal;
+  const inHomeRef = useRef(inHome);
   const captureRef = useRef(captureAlert); captureRef.current = captureAlert;
   const numeroCaptureRef = useRef(numeroAlert); numeroCaptureRef.current = numeroAlert;
   const bubbleRef = useRef(bubble); bubbleRef.current = bubble;
@@ -1444,23 +1463,21 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false }) =
       document.removeEventListener('touchcancel', onUp);
     };
   }, []);
-  // Re-encaixa na tela quando o tamanho do robô muda (troca de skin: ex. Vampire-Robot é maior)
-  // — sempre a partir do dock RELATIVO salvo, não da posição em pixels que já estava na tela.
-  useEffect(() => { setPos(dockToPixels(loadDock(), ICON, MARGIN)); }, [ICON, MARGIN]);
-  // Portal do Colaborador tem sidebar fixa à esquerda — se o robô estiver docado
-  // do lado esquerdo, desloca ele pro direito só visualmente (sem chamar saveDock)
-  // pra não cobrir a barra lateral. Some do Portal e ele volta sozinho pro lado
-  // esquerdo que o usuário escolheu, porque a preferência salva nunca muda aqui.
-  useEffect(() => {
-    const dock = loadDock();
-    if (inPortal && dock.side === 'left') setPos(dockToPixels({ ...dock, side: 'right' }, ICON, MARGIN));
-    else setPos(dockToPixels(dock, ICON, MARGIN));
-  }, [inPortal, ICON, MARGIN]);
+  // Na tela inicial, ancora no espaço da ilustração do hero; nas demais telas,
+  // preserva o dock escolhido pela pessoa (com o desvio da sidebar do Portal).
+  useLayoutEffect(() => {
+    inHomeRef.current = inHome;
+    const frame = window.requestAnimationFrame(() => setPos(positionAssistant(inHome, inPortal, ICON, MARGIN)));
+    return () => window.cancelAnimationFrame(frame);
+  }, [inHome, inPortal, ICON, MARGIN]);
   // Mantém o robô no canto/altura relativa escolhida quando a janela muda de tamanho (resize
   // OU zoom do navegador) — recalcula do dock salvo em vez de só limitar a posição antiga
   // (isso é o que fazia o robô "flutuar" no meio da tela ao encolher a janela pela metade).
   useEffect(() => {
-    const onResize = () => { setPos(dockToPixels(loadDock(), iconRef.current, marginRef.current)); setGeo((g) => ajustaGeo(g)); };
+    const onResize = () => {
+      setPos(positionAssistant(inHomeRef.current, inPortalRef.current, iconRef.current, marginRef.current));
+      setGeo((g) => ajustaGeo(g));
+    };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
@@ -1561,7 +1578,7 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false }) =
     .map(tag => ({ tag, ...anonIdentity(tag) }));
 
   return (
-    <div className="uniko-assistant" style={{ position: 'fixed', left: pos.x, top: pos.y, width: ICON, height: ICON, zIndex: 9990, pointerEvents: 'none', transition: dragging ? 'none' : 'left .28s cubic-bezier(.22,1,.36,1), top .28s cubic-bezier(.22,1,.36,1)' }}>
+    <div className="uniko-assistant" style={{ position: 'fixed', left: pos.x, top: pos.y, width: ICON, height: ICON, zIndex: 9990, pointerEvents: 'none', transition: dragging || inHome ? 'none' : 'left .28s cubic-bezier(.22,1,.36,1), top .28s cubic-bezier(.22,1,.36,1)' }}>
       <style>{`
         @keyframes uaFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
         @keyframes uaBlinkTop{0%,90%{opacity:1}90.6%,99%{opacity:0}99.4%,100%{opacity:1}}
@@ -1601,13 +1618,13 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false }) =
       {/* ── Robô: flutua, fica EXPANDIDO com balão, ARRASTÁVEL (clique abre, arraste move) ── */}
       <div style={{ animation: dragging ? 'none' : (captureAlert || numeroAlert) && !open ? 'uaHeartbeat .85s ease-in-out infinite' : 'uaFloat 5s ease-in-out infinite', pointerEvents: 'auto' }}>
         <button
-          onMouseDown={(e) => { e.preventDefault(); startDrag(e.clientX, e.clientY); }}
-          onTouchStart={(e) => { if (e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY); }}
+          onMouseDown={(e) => { if (inHome) return; e.preventDefault(); startDrag(e.clientX, e.clientY); }}
+          onTouchStart={(e) => { if (!inHome && e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY); }}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
-          title="Arraste pra mover · Toque pra falar com o UNIKO"
+          title={inHome ? 'Toque para falar com o UNIKO' : 'Arraste pra mover · Toque pra falar com o UNIKO'}
           style={{
-            border: 'none', background: 'transparent', cursor: dragging ? 'grabbing' : 'grab', padding: 0, display: 'block',
+            border: 'none', background: 'transparent', cursor: inHome ? 'pointer' : dragging ? 'grabbing' : 'grab', padding: 0, display: 'block',
             touchAction: 'none', WebkitUserSelect: 'none', userSelect: 'none',
             transform: `scale(${dragging ? 1 : (bubble && !open) ? 1.18 : hovered ? 1.12 : 1})`, transformOrigin: 'bottom left',
             transition: 'transform .35s cubic-bezier(.34,1.56,.64,1), filter .35s ease',

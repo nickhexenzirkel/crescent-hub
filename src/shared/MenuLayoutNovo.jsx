@@ -96,7 +96,7 @@ const CSS = `
 .mln-cx-linha:hover .mln-cx-acoes, .mln-cx-linha:focus-within .mln-cx-acoes { opacity:1; pointer-events:auto; }
 .mln-cx-linha:hover .mln-cx-hora, .mln-cx-linha:focus-within .mln-cx-hora { opacity:0; }
 @media (hover: none) { .mln-cx-acoes { opacity:1; pointer-events:auto; } .mln-cx-hora { opacity:0; } }
-@media (max-width: 600px) {
+@media (max-width: 800px) {
   .mln-mobile-resumo-grid { grid-template-columns:minmax(0,1fr) !important; }
   .mln-mobile-resumo-card { grid-column:1 / -1 !important; }
   .mln-cx-overlay { padding:0 !important; align-items:stretch !important; }
@@ -106,12 +106,21 @@ const CSS = `
     padding-bottom:env(safe-area-inset-bottom);
   }
   .mln-cx-cabecalho { padding:calc(12px + env(safe-area-inset-top)) 14px 9px !important; gap:9px !important; }
-  .mln-cx-filtros { max-height:42vh; max-height:min(42dvh, 360px); overflow-y:auto; padding:0 12px 8px !important; gap:7px !important; }
+  .mln-cx-filtros { flex-shrink:0; padding:0 12px 8px !important; gap:7px !important; }
   .mln-cx-busca-status { flex-direction:column; align-items:stretch !important; gap:7px !important; }
   .mln-cx-status { width:100%; box-sizing:border-box; }
   .mln-cx-status button { flex:1; min-width:0; padding:6px 5px !important; font-size:11.5px !important; }
-  .mln-cx-rotulo { flex-basis:58px !important; font-size:10.5px !important; }
-  .mln-cx-filtro-linha { gap:6px !important; }
+  .mln-cx-filtros-toggle { display:flex !important; }
+  .mln-cx-filtros-avancados { display:none !important; flex-direction:column; gap:10px; max-height:35vh; max-height:min(35dvh, 250px);
+    overflow-y:auto; padding:8px 0; border-top:1px solid var(--mln-cx-hover); }
+  .mln-cx-filtros-avancados.aberto { display:flex !important; }
+  .mln-cx-filtro-linha { flex-direction:column; gap:4px !important; }
+  .mln-cx-rotulo { flex:auto !important; padding-top:0 !important; font-size:11px !important; }
+  .mln-cx-categorias, .mln-cx-subcategorias, .mln-cx-periodos { flex-wrap:nowrap !important; overflow-x:auto;
+    padding-bottom:4px; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .mln-cx-categorias::-webkit-scrollbar, .mln-cx-subcategorias::-webkit-scrollbar, .mln-cx-periodos::-webkit-scrollbar { display:none; }
+  .mln-cx-categorias > *, .mln-cx-subcategorias > *, .mln-cx-periodos > * { flex-shrink:0; }
+  .mln-cx-custom-datas { flex-wrap:wrap; }
   .mln-cx-acoes-massa { flex-wrap:wrap; gap:4px 8px !important; padding:2px 0; }
   .mln-cx-acoes-massa button { padding:5px 2px !important; font-size:11px !important; }
   .mln-cx-lista { padding:4px 8px calc(66px + env(safe-area-inset-bottom)) !important; }
@@ -945,6 +954,7 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
   const [de, setDe] = useState('');
   const [ate, setAte] = useState('');
   const [saindo, setSaindo] = useState([]);           // ids animando a saída
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   // Aviso e atualização não levam a outra tela: o texto (e a imagem) abrem aqui.
   const [expandido, setExpandido] = useState(expandidoInicial || null);
   const clicarLinha = (it) => {
@@ -999,6 +1009,7 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
   const alternarCat = (id) => { setSubs([]); setCats(c => c.includes(id) ? c.filter(x => x !== id) : [...c, id]); };
   const alternarSub = (id) => setSubs(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
   const filtrando = !!q || status !== 'todas' || cats.length > 0 || periodo !== 'tudo';
+  const filtrosAtivos = cats.length + subs.length + (periodo !== 'tudo' ? 1 : 0);
   const limpar = () => { setBusca(''); setStatus('todas'); setCats([]); setSubs([]); setPeriodo('tudo'); setDe(''); setAte(''); };
 
   const lidasVisiveis = visiveis.filter(i => i.lido).map(i => i.id);
@@ -1070,52 +1081,79 @@ const CaixaJanela = ({ caixa, onFechar, onAbrirItem, expandidoInicial }) => {
             </div>
           </div>
 
-          {/* Categoria (+ subcategoria quando só uma está escolhida) */}
-          <div className="mln-cx-filtro-linha" style={{ display:'flex', gap:8 }}>
-            <RotuloFiltro>Categoria</RotuloFiltro>
-            <div style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', gap:6 }}>
-              <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-                <Pilula ativa={!cats.length} onClick={() => { setCats([]); setSubs([]); }} n={base.length}>Todas</Pilula>
-                {CATEGORIAS_CAIXA.map(c => (
-                  <Pilula key={c.id} ativa={cats.includes(c.id)} onClick={() => alternarCat(c.id)}
-                    cor={(TIPO_CAIXA[c.id] || TIPO_CAIXA.evento).cor} n={base.filter(i => i.tipo === c.id).length}>{c.rot}</Pilula>
-                ))}
-              </div>
-              {catUnica && subsDaCat.length > 0 && (
-                <div style={{ display:'flex', gap:6, flexWrap:'wrap', paddingLeft:2, animation:'mlnEntra .25s cubic-bezier(.16,1,.3,1) backwards' }}>
-                  {subsDaCat.map(sc => (
-                    <Pilula key={sc.id} pequena ativa={subs.includes(sc.id)} onClick={() => alternarSub(sc.id)}
-                      n={base.filter(i => i.tipo === catUnica.id && i.subtipo === sc.id).length}>{sc.rot}</Pilula>
+          <button className="mln-cx-filtros-toggle" type="button" aria-expanded={filtrosAbertos}
+            onClick={() => setFiltrosAbertos(aberto => !aberto)}
+            style={{ display:'none', width:'100%', minHeight:38, alignItems:'center', justifyContent:'space-between',
+              padding:'0 11px', border:`1px solid ${T.border}`, borderRadius:12, background:T.surfaceSub || 'transparent',
+              color:T.textS, fontSize:12.5, fontWeight:650, fontFamily:'var(--font-body)', cursor:'pointer' }}>
+            <span style={{ display:'flex', alignItems:'center', gap:8 }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>
+              </svg>
+              Filtros
+              {filtrosAtivos > 0 && <span style={{ minWidth:18, height:18, padding:'0 5px', boxSizing:'border-box',
+                display:'grid', placeItems:'center', borderRadius:9, background:T.text, color:T.surface, fontSize:10, fontWeight:750 }}>
+                {filtrosAtivos}
+              </span>}
+            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+              style={{ transform:filtrosAbertos ? 'rotate(180deg)' : 'none', transition:'transform .18s' }}>
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </button>
+
+          <div className={`mln-cx-filtros-avancados${filtrosAbertos ? ' aberto' : ''}`}
+            style={{ display:'flex', flexDirection:'column', gap:8 }}>
+            {/* Categoria (+ subcategoria quando só uma está escolhida) */}
+            <div className="mln-cx-filtro-linha" style={{ display:'flex', gap:8 }}>
+              <RotuloFiltro>Categoria</RotuloFiltro>
+              <div style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', gap:6 }}>
+                <div className="mln-cx-categorias" style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
+                  <Pilula ativa={!cats.length} onClick={() => { setCats([]); setSubs([]); }} n={base.length}>Todas</Pilula>
+                  {CATEGORIAS_CAIXA.map(c => (
+                    <Pilula key={c.id} ativa={cats.includes(c.id)} onClick={() => alternarCat(c.id)}
+                      cor={(TIPO_CAIXA[c.id] || TIPO_CAIXA.evento).cor} n={base.filter(i => i.tipo === c.id).length}>{c.rot}</Pilula>
                   ))}
                 </div>
-              )}
-            </div>
-          </div>
-
-          {/* Período */}
-          <div className="mln-cx-filtro-linha" style={{ display:'flex', gap:8 }}>
-            <RotuloFiltro>Período</RotuloFiltro>
-            <div style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', gap:6 }}>
-              <div style={{ display:'flex', gap:6, flexWrap:'wrap', alignItems:'center' }}>
-                {PERIODOS_CAIXA.map(pd => (
-                  <Pilula key={pd.id} ativa={periodo === pd.id} onClick={() => setPeriodo(pd.id)}>{pd.rot}</Pilula>
-                ))}
-                <select value={mesEscolhido} onChange={(e) => setPeriodo(e.target.value || 'tudo')} aria-label="Escolher mês"
-                  style={{ ...campo, borderRadius:999, fontWeight:600, cursor:'pointer',
-                    background: mesEscolhido ? T.text : 'transparent', color: mesEscolhido ? T.surface : T.textS,
-                    border:`1px solid ${mesEscolhido ? 'transparent' : T.border}` }}>
-                  <option value="">Mês…</option>
-                  {meses.map(m => <option key={m.id} value={m.id}>{m.rot}</option>)}
-                </select>
-                <Pilula ativa={periodo === 'custom'} onClick={() => setPeriodo('custom')}>Personalizado</Pilula>
+                {catUnica && subsDaCat.length > 0 && (
+                  <div className="mln-cx-subcategorias" style={{ display:'flex', gap:6, flexWrap:'wrap', paddingLeft:2,
+                    animation:'mlnEntra .25s cubic-bezier(.16,1,.3,1) backwards' }}>
+                    {subsDaCat.map(sc => (
+                      <Pilula key={sc.id} pequena ativa={subs.includes(sc.id)} onClick={() => alternarSub(sc.id)}
+                        n={base.filter(i => i.tipo === catUnica.id && i.subtipo === sc.id).length}>{sc.rot}</Pilula>
+                    ))}
+                  </div>
+                )}
               </div>
-              {periodo === 'custom' && (
-                <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap', fontSize:12.5, color:T.textT,
-                  animation:'mlnEntra .25s cubic-bezier(.16,1,.3,1) backwards' }}>
-                  de <input type="date" value={de} max={ate || undefined} onChange={(e) => setDe(e.target.value)} style={campo}/>
-                  até <input type="date" value={ate} min={de || undefined} onChange={(e) => setAte(e.target.value)} style={campo}/>
+            </div>
+
+            {/* Período */}
+            <div className="mln-cx-filtro-linha" style={{ display:'flex', gap:8 }}>
+              <RotuloFiltro>Período</RotuloFiltro>
+              <div style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', gap:6 }}>
+                <div className="mln-cx-periodos" style={{ display:'flex', gap:6, flexWrap:'wrap', alignItems:'center' }}>
+                  {PERIODOS_CAIXA.map(pd => (
+                    <Pilula key={pd.id} ativa={periodo === pd.id} onClick={() => setPeriodo(pd.id)}>{pd.rot}</Pilula>
+                  ))}
+                  <select value={mesEscolhido} onChange={(e) => setPeriodo(e.target.value || 'tudo')} aria-label="Escolher mês"
+                    style={{ ...campo, borderRadius:999, fontWeight:600, cursor:'pointer',
+                      background: mesEscolhido ? T.text : 'transparent', color: mesEscolhido ? T.surface : T.textS,
+                      border:`1px solid ${mesEscolhido ? 'transparent' : T.border}` }}>
+                    <option value="">Mês…</option>
+                    {meses.map(m => <option key={m.id} value={m.id}>{m.rot}</option>)}
+                  </select>
+                  <Pilula ativa={periodo === 'custom'} onClick={() => setPeriodo('custom')}>Personalizado</Pilula>
                 </div>
-              )}
+                {periodo === 'custom' && (
+                  <div className="mln-cx-custom-datas" style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap',
+                    fontSize:12.5, color:T.textT, animation:'mlnEntra .25s cubic-bezier(.16,1,.3,1) backwards' }}>
+                    de <input type="date" value={de} max={ate || undefined} onChange={(e) => setDe(e.target.value)} style={campo}/>
+                    até <input type="date" value={ate} min={de || undefined} onChange={(e) => setAte(e.target.value)} style={campo}/>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 

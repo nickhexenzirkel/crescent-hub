@@ -1170,10 +1170,10 @@ export default function CrescentHub() {
           </div>
         )}
 
-        {/* ── Assistente UNIKO — robô fixo no canto inferior esquerdo (voca os lembretes/avisos) ── */}
+        {/* ── Assistente UNIKO — posição contextual; ancorado no destaque da tela inicial ── */}
         {/* Some dentro do Uniko Fit e do Uniko Safer (pedido explícito — layout próprio, sem espaço pro robô). */}
         {/* Também some no módulo 7 Benefícios: lá só o assistente virtual da própria 7 Benefícios deve aparecer (pedido explícito). */}
-        {screen!=='uniko-fit' && screen!=='uniko-safer' && screen!=='uniko-security' && screen!=='uniko-call' && screen!=='7-beneficios' && !(isMobile && screen==='alexa') && <AssistenteGlobal authUser={authUser} notif={lembreteNotif} onDismissNotif={dismissNotif} inPortal={screen==='colaborador'} />}
+        {screen!=='uniko-fit' && screen!=='uniko-safer' && screen!=='uniko-security' && screen!=='uniko-call' && screen!=='7-beneficios' && !(isMobile && screen==='alexa') && <AssistenteGlobal authUser={authUser} notif={lembreteNotif} onDismissNotif={dismissNotif} inPortal={screen==='colaborador'} inHome={screen==='modules'} />}
 
         {/* ── Tarefas de hoje fixadas (alfinete no widget do menu) — flutua em qualquer tela ── */}
         {authUser && <TarefasFixas authUser={authUser} />}

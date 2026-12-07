@@ -1,11 +1,11 @@
 ---
 name: uniko-assistant
-description: "Assistente robô UNIKO — carinha flutuante global no canto inferior esquerdo (FAQ, lembretes, avisos)"
+description: "Assistente robô UNIKO — carinha flutuante contextual na tela inicial e dock pessoal nas demais telas"
 metadata: 
   type: project
 ---
 
-**UnikoAssistant** (`src/shared/UnikoAssistant.jsx`) — robô UNIKO **fixo no canto inferior esquerdo**, montado global no `App.jsx` (renderiza só com `authUser`; some no Uniko Wave via `body.uw-active`). Substituiu o balão de lembrete transitório que existia inline no `App.jsx` (pra não ter dois UNIKOs); agora o App passa `notif={lembreteNotif}` + `onDismissNotif={dismissNotif}` e o assistente **voca** os lembretes/avisos do RH (urgentes seguem em tela cheia no App).
+**UnikoAssistant** (`src/shared/UnikoAssistant.jsx`) — robô UNIKO flutuante, montado global no `App.jsx` (renderiza só com `authUser`; some no Uniko Wave via `body.uw-active`). Na tela inicial (`screen==='modules'`), fica ancorado no espaço da ilustração do hero, não pode ser arrastado e usa tamanho expandido proporcional à largura da tela; nas demais telas mantém tamanho e dock pessoais. Substituiu o balão de lembrete transitório que existia inline no `App.jsx` (pra não ter dois UNIKOs); agora o App passa `notif={lembreteNotif}` + `onDismissNotif={dismissNotif}` e o assistente **voca** os lembretes/avisos do RH (urgentes seguem em tela cheia no App).
 
 **Animação:** flutua de leve (`uaFloat`, igual ao mascote da tela de módulos), pisca com 3 frames (`UNIKO_NEW.png` / `UNIKO_PISCA_FRAME_2.png` / `UNIKO_PISCA.png`) e ao **falar/interagir expande um pouco** (estado `pop` → `scale(1.16)`) e mostra um **balão de fala**.
 
@@ -24,7 +24,7 @@ metadata:
 
 **Manter o manual atualizado:** se mudar regra/valor/feature no sistema, atualizar o `UNIKO_SYSTEM` no servidor (senão a IA fala o antigo).
 
-**Posição do robô flutuante (jul/2026):** persiste como DOCK RELATIVO (`{side:'left'|'right', yPct:0..1}`, chave `uniko_assistant_dock`) em vez de pixels absolutos — resolve o bug de ficar "preso no ar" ao encolher a janela pela metade (antes, resize só fazia `clamp()` da posição em pixels antiga, sem voltar pro canto/altura relativa escolhida). `dockToPixels(dock, icon, margin)` recalcula sempre do tamanho ATUAL da tela — usado tanto no resize quanto ao trocar de skin (ícone muda de tamanho). Também tem `SCROLLBAR_BUFFER=16px` extra só na borda direita (compensa `window.innerWidth` incluir a área da barra de rolagem) + `edgeMargin` de cada skin um pouco maior (era motivo de "a barra de rolagem tampa o robô").
+**Posição do robô flutuante (jul/2026):** fora da tela inicial, persiste como DOCK RELATIVO (`{side:'left'|'right', yPct:0..1}`, chave `uniko_assistant_dock`) em vez de pixels absolutos — resolve o bug de ficar "preso no ar" ao encolher a janela pela metade. `dockToPixels(dock, icon, margin)` recalcula a posição ao redimensionar ou trocar de skin. Na tela inicial, a posição é calculada pelo centro do elemento `[data-uniko-assistant-home-anchor]`; essa âncora ocupa o espaço da antiga ilustração do hero e não altera o dock salvo. Também tem `SCROLLBAR_BUFFER=16px` extra só na borda direita e `edgeMargin` de cada skin.
 
 **Tamanho pessoal (jul/2026):** QUALQUER usuário pode aumentar/diminuir o próprio assistente ativo — controle "− 100% +" no card "Assistente ativo" da Coleção (`TabMyDoko.jsx`). É um multiplicador local (60%-180%, localStorage por usuário, chave `uniko_assistant_scale_<userTag>`, NÃO sincroniza entre dispositivos — mesmo esquema do dock/posição), aplicado em cima do `iconSize`/`edgeMargin` da skin ativa (`ICON = Math.round(skin.iconSize * scale)`). Diferente do slider de tamanho da Oficina (esse é global, admin, "de fábrica" do Uniko) — os dois se somam: Oficina define o tamanho base, o usuário ajusta a preferência pessoal em cima. `getAssistantScale/setAssistantScale/onAssistantScaleChange` em `assistantSkin.js`.
 
