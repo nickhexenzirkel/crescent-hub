@@ -144,30 +144,9 @@ const IconFloco = ({ size = 16, color = '#fff' }) => (
   </svg>
 );
 
-const IconEstrela = ({ size = 18, color = '#C8F3FF' }) => (
+const IconEstrela = ({ size = 18, color = '#D6EBFF' }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill={color} style={{ display: 'block' }}>
     <polygon points="12,1 15,9 23,9 16.5,14 19,22 12,17.5 5,22 7.5,14 1,9 9,9"/>
-  </svg>
-);
-
-// Pinheiro nevado — imagem enviada pelo dono (public/pinheiro-natal.png),
-// substituindo o desenho SVG anterior. `brilho` varia um pouco de árvore
-// pra árvore só pra não ficar tudo clonado igual (sensação de profundidade).
-const PINHEIRO_RATIO = 593 / 759;
-const IconPinheiro = ({ h = 70, brilho = 1 }) => (
-  <img src="/pinheiro-natal.png" alt="" style={{
-    width: +(h * PINHEIRO_RATIO).toFixed(1), height: h, display: 'block',
-    filter: `brightness(${brilho}) drop-shadow(0 3px 6px rgba(0,0,0,.35))`,
-  }}/>
-);
-
-// Cordilheira nevada — silhueta em duas camadas (profundidade), fixa no
-// rodapé da tela. Base do "cenário de verdade" pedido (não só ícones soltos).
-const MontanhaNeve = () => (
-  <svg width="100%" height="130" viewBox="0 0 1000 130" preserveAspectRatio="none"
-    style={{ position: 'absolute', bottom: 0, left: 0, display: 'block' }}>
-    <polygon points="0,130 0,85 90,35 170,75 270,15 350,65 440,25 530,80 620,40 710,85 810,30 910,70 1000,45 1000,130" fill="#0E2140" opacity=".88"/>
-    <polygon points="0,130 0,105 110,70 230,100 330,55 430,95 550,65 660,105 770,60 890,100 1000,80 1000,130" fill="#16325C"/>
   </svg>
 );
 
@@ -267,6 +246,10 @@ const NATAL_CSS = `
   0%,100% { opacity: .25; transform: scale(.7); }
   50%     { opacity: 1;   transform: scale(1.15); }
 }
+@keyframes sazRaposaCruza {
+  from { transform: translateX(-180px); }
+  to   { transform: translateX(calc(100vw + 180px)); }
+}
 /* Um trenó só, nunca dois ao mesmo tempo — um ÚNICO elemento/animação com 3
    passagens dentro do mesmo ciclo (reto, mergulhando, subindo), cada uma
    some (opacity 0) antes da próxima aparecer do outro lado. Pedido explícito
@@ -325,8 +308,7 @@ const RaiosVermelhos = () => {
   );
 };
 
-// Campo (colina + cemitério) pro castelo "pousar" em cima — mesma ideia da
-// cordilheira do Natal, só que com lápides em vez de pinheiro. 3 camadas
+// Campo (colina + cemitério) pro castelo "pousar" em cima — 3 camadas
 // (mais profundidade) + trincas/tufos de grama/pedras na mais próxima, e um
 // tingimento (mix-blend-mode) na cor do TEMA ativo por cima de tudo — sem
 // isso o chão ficava sempre roxo/preto fixo, destoando de temas que não
@@ -567,9 +549,7 @@ const BurstMorcegos = () => {
 };
 
 /* ───────────────────────── Efeito ambiente — Natal ─────────────────────────
-   Cenário de verdade (não só ícone solto): cordilheira nevada no rodapé +
-   uma floresta de pinheiros (vários, tamanhos/tons diferentes) + neve caindo
-   + estrelas — pedido explícito do dono, 17/10/2026. */
+   Faixa de neve no rodapé, raposa caminhando, neve caindo e estrelas. */
 
 // Trenó de Natal (imagem — Papai Noel, o mascote Uniko e as renas) cruzando
 // a tela em linha reta, de tempos em tempos, com um rastro de brilho +
@@ -591,7 +571,7 @@ const TrenoComTrilha = ({ largura = 260, dur = 92, delay = -12 }) => (
     {TRILHA_TRENO.map((t, i) => (
       <div key={i} style={{ position: 'absolute', top: '36%', right: t.offset, opacity: t.op,
         animation: `sazCintilar ${t.dur}s ease-in-out ${t.delay}s infinite` }}>
-        <IconEstrela size={t.size} color="#C8F3FF"/>
+        <IconEstrela size={t.size} color="#D6EBFF"/>
       </div>
     ))}
     <img src="/trenozonatal.png" alt="" style={{ width: largura, height: 'auto', display: 'block',
@@ -599,11 +579,36 @@ const TrenoComTrilha = ({ largura = 260, dur = 92, delay = -12 }) => (
   </div>
 );
 
-const PINHEIROS = Array.from({ length: 11 }, (_, i) => ({
-  left: `${2 + i * 9}%`,
-  h: [58, 78, 46, 90, 64, 100, 54, 82, 70, 48, 86][i],
-  brilho: [1, .88, 1.08, .92, 1, .85, 1.05, .9, 1, 1.1, .95][i],
-}));
+const RAPOSA_FRAMES = [
+  '/raposa-natal-1.png',
+  '/raposa-natal-2.png',
+  '/raposa-natal-3.png',
+  '/raposa-natal-4.png',
+  '/raposa-natal-5.png',
+];
+
+const RaposaAndando = () => {
+  const [frame, setFrame] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setFrame(current => (current + 1) % RAPOSA_FRAMES.length), 170);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return (
+    <div style={{ position: 'absolute', bottom: 0, left: 0, width: 'clamp(110px, 10vw, 165px)',
+      animation: 'sazRaposaCruza 48s linear infinite', willChange: 'transform' }}>
+      <div style={{ position: 'relative', width: '100%', aspectRatio: '2 / 1' }}>
+        {RAPOSA_FRAMES.map((src, index) => (
+          <img key={src} src={src} alt="" draggable="false" style={{
+            position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain',
+            opacity: frame === index ? 1 : 0, filter: 'drop-shadow(0 2px 3px rgba(44,81,130,.35))',
+          }}/>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 const EfeitoNatal = () => {
   const flocos = Array.from({ length: 18 }, (_, i) => ({
@@ -619,33 +624,29 @@ const EfeitoNatal = () => {
   ];
   return (
     <>
-      {/* Fundo — cordilheira + floresta, atrás do conteúdo (eram essas que
-          tampavam botão dentro de módulo — pedido explícito do dono). */}
+      {/* Fundo — neve e raposa atrás do conteúdo, sem cobrir botões. */}
       <div style={wrapStyleFundo} aria-hidden="true">
         <style>{NATAL_CSS}</style>
         <div style={{ position: 'absolute', inset: 0,
-          background: 'radial-gradient(ellipse at 50% -10%, rgba(79,201,232,0.14) 0%, transparent 55%)' }}/>
-        <MontanhaNeve/>
-        <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 100 }}>
-          {PINHEIROS.map((p, i) => (
-            <div key={i} style={{ position: 'absolute', bottom: 0, left: p.left }}>
-              <IconPinheiro h={p.h} brilho={p.brilho}/>
-            </div>
-          ))}
-        </div>
+          background: 'radial-gradient(ellipse at 50% -10%, rgba(111,168,224,0.14) 0%, transparent 55%)' }}/>
+        <img src="/neve-chao-natal.png" alt="" style={{
+          position: 'absolute', bottom: 0, left: '50%', width: 'max(100vw, 700px)',
+          height: 'auto', transform: 'translateX(-50%)', display: 'block',
+        }}/>
+        <RaposaAndando/>
       </div>
       {/* Efeitos que sobrevoam a tela — neve, estrelas, trenó */}
       <div style={wrapStyle} aria-hidden="true">
         {estrelas.map((e, i) => (
           <div key={'es' + i} style={{ position: 'absolute', top: e.top, left: e.left,
             animation: `sazTwinkle ${e.dur} ease-in-out ${e.delay} infinite` }}>
-            <IconEstrela size={e.size}/>
+            <IconEstrela size={e.size} color="#D6EBFF"/>
           </div>
         ))}
         {flocos.map((f, i) => (
           <div key={'fl' + i} style={{ position: 'absolute', top: 0, left: f.left,
             '--drift': f.drift, animation: `sazNeve ${f.dur} linear ${f.delay} infinite` }}>
-            <IconFloco size={f.size}/>
+            <IconFloco size={f.size} color="#D6EBFF"/>
           </div>
         ))}
         {/* Um trenó só — 3 ângulos de passagem diferentes já embutidos no

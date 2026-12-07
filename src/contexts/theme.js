@@ -623,25 +623,24 @@ const THEMES = {
     sidebarBg:'rgba(18,10,26,0.98)', topbarBg:'rgba(18,10,26,0.95)',
     text:'#F5E6D8', textS:'#C9A880', textT:'#8A6850', textD:'#4A3828',
   },
-  /* Natal — vibe gelo/inverno (tipo Snezhnaya, Genshin Impact), não o
-     vermelho+verde tradicional: azul profundo de noite polar com gelo ciano
-     de destaque. Pedido explícito do dono, 17/10/2026. */
+  /* Natal — tema claro de inverno, na linha do Azul Estelar, com azul-gelo
+     e ciano como cores de destaque. */
   natal: {
-    name:'Natal', surfaceSub:'rgba(255,255,255,0.05)', itemHover:'rgba(255,255,255,0.08)', dot:'#5FD1F2', dark:true,
-    page:'#040B16', surface:'#0A1830', border:'rgba(255,255,255,0.09)', divider:'rgba(255,255,255,0.05)',
-    surfaceInput:'rgba(255,255,255,0.06)', inputFocus:'rgba(255,255,255,0.10)',
-    gold:'#4FC9E8', goldL:'#7FE0FA', goldV:'#C8F3FF',
-    goldGl:'rgba(79,201,232,0.20)', goldLine:'#4FC9E8',
-    blue:'#6FA8E0', blueL:'#92C4F0', blueGl:'rgba(111,168,224,0.16)',
-    blobBase:'#030810', blobVeil:'rgba(3,8,16,0.52)',
-    b1:'rgba(10,40,90,0.88)', b2:'rgba(20,90,160,0.78)',
-    b3:'rgba(79,201,232,0.55)',b4:'rgba(15,70,130,0.80)',
-    b5:'rgba(170,225,250,0.42)',b6:'rgba(5,15,35,0.92)',
-    b7:'rgba(60,150,210,0.55)',
-    sb1:'rgba(79,201,232,0.40)',sb2:'rgba(111,168,224,0.36)',sb3:'rgba(200,243,255,0.26)',
-    lb:'rgba(79,201,232,0.38)', lb2:'rgba(79,201,232,0.16)',
-    sidebarBg:'rgba(6,14,28,0.98)', topbarBg:'rgba(6,14,28,0.95)',
-    text:'#EAF6FF', textS:'#A8CBE0', textT:'#6E92A8', textD:'#3C5468',
+    name:'Natal', surfaceSub:'rgba(0,0,0,0.025)', itemHover:'rgba(0,0,0,0.04)', dot:'#54A9E3', dark:false,
+    surface:'#FFFFFF', border:'rgba(0,0,0,0.07)', divider:'rgba(0,0,0,0.05)',
+    surfaceInput:'rgba(0,0,0,0.025)', inputFocus:'#FFFFFF',
+    page:'#F0F6FC', gold:'#247FBF', goldL:'#4B9DDA', goldV:'#9CCFF2',
+    goldGl:'rgba(36,127,191,0.10)', goldLine:'#3A91CE',
+    blue:'#3A91CE', blueL:'#76B9E8', blueGl:'rgba(58,145,206,0.09)',
+    blobBase:'#E8F3FB', blobVeil:'rgba(235,246,255,0.58)',
+    b1:'rgba(48,108,175,0.18)', b2:'rgba(48,142,201,0.20)',
+    b3:'rgba(73,186,225,0.22)',b4:'rgba(58,127,190,0.18)',
+    b5:'rgba(132,198,236,0.24)',b6:'rgba(72,113,167,0.14)',
+    b7:'rgba(71,170,204,0.19)',
+    sb1:'rgba(58,129,195,0.20)',sb2:'rgba(63,157,211,0.18)',sb3:'rgba(132,198,236,0.17)',
+    lb:'rgba(58,145,206,0.20)', lb2:'rgba(58,145,206,0.11)',
+    sidebarBg:'rgba(245,250,255,0.97)', topbarBg:'rgba(245,250,255,0.94)',
+    text:'#0D1B2E', textS:'#3A5068', textT:'#7A92A8', textD:'#B0C4D4',
   },
   /* Páscoa — jardim de primavera à noite: ameixa escura com rosa-doce de
      destaque e lilás/amarelo-pastel nas bolhas. */
