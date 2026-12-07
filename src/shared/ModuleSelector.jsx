@@ -877,13 +877,6 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
             onPointerUp={finalizarGestoCarrossel}
             onPointerCancel={() => { gestoCarrossel.current = null; setCarrosselArraste(0); }}>
             <div style={{position:'relative', height:'min(calc(80vw + 10px), 440px)', transformStyle:'preserve-3d'}}>
-              <div aria-hidden="true" style={{position:'absolute', left:'50%', top:-16,
-                width:'min(calc(70vw + 32px), 390px)', aspectRatio:'1', borderRadius:'50%',
-                transform:'translateX(-50%)', pointerEvents:'none', zIndex:0,
-                border:T.dark ? '8px solid rgba(151,205,232,.12)' : '8px solid rgba(145,201,232,.2)',
-                background:T.dark ? 'rgba(132,187,218,.04)' : 'rgba(255,255,255,.16)',
-                boxShadow:T.dark ? 'inset 0 0 0 8px rgba(255,255,255,.035), 0 12px 36px rgba(0,0,0,.12)'
-                  : 'inset 0 0 0 8px rgba(255,255,255,.35), 0 12px 36px rgba(80,145,185,.09)'}}/>
               {opcoesCarrossel.map(({ posicao, indice }) => {
                 const m = mods[indice];
                 if (!m) return null;

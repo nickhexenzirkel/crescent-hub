@@ -6,6 +6,7 @@
 // Responde via FAQ curada (answerQuery — ÚNICO ponto a trocar por IA depois) e cria lembretes
 // reais (tabela reminders). Voca os avisos/lembretes que chegam (prop `notif`).
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { T } from '../contexts/theme';
 import { supabase as _supabase, SERVER_URL } from '../contexts/user';
 import { loadMissionProgress, loadMissionDefs, GAME_LABEL } from './prismaMissions';
@@ -1577,7 +1578,7 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inH
     .sort((a, b) => a - b)
     .map(tag => ({ tag, ...anonIdentity(tag) }));
 
-  return (
+  return createPortal(
     <div className="uniko-assistant" style={{ position: 'fixed', left: pos.x, top: pos.y, width: ICON, height: ICON, zIndex: 9990, pointerEvents: 'none', transition: dragging || inHome ? 'none' : 'left .28s cubic-bezier(.22,1,.36,1), top .28s cubic-bezier(.22,1,.36,1)' }}>
       <style>{`
         @keyframes uaFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
@@ -2108,7 +2109,8 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inH
           </button>
         </div>
       )}
-    </div>
+    </div>,
+    document.body
   );
 };
 
