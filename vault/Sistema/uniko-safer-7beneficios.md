@@ -8,8 +8,8 @@ metadata:
 ## Comprovante de mensagens
 Nos chats do Uniko Safer e do Uniko WhatsApp, é possível ativar **Selecionar mensagens**, marcar mensagens enviadas ou recebidas e baixar um PDF em **Gerar Comprovante de Mensagens**. O documento organiza a seleção em balões e inclui contato, remetente, data, horário e período. A geração ocorre no navegador, não altera o histórico original e não exige SQL nem deploy no servidor.
 
-## Filtro por data no chat do Safer
-Na busca dentro da conversa do Uniko Safer, o campo **Data** filtra as mensagens daquele dia e pode ser combinado com a busca de texto. O filtro compara o dia no horário local exibido no chat e é limpo ao trocar de contato ou fechar a busca.
+## Filtro por data nas conversas
+Na busca dentro das conversas do Uniko Safer e do Uniko WhatsApp, o campo **A partir de** mostra as mensagens da data escolhida em diante e pode ser combinado com a busca de texto. Ao aplicar a data, a conversa começa no topo desse dia. O filtro usa o horário local exibido no chat e é limpo ao trocar de contato ou fechar a busca. No WhatsApp, o histórico posterior é paginado no Supabase para não ficar limitado às 500 mensagens mais recentes.
 
 Dois módulos novos replicados de projetos soltos do usuário pra dentro do Uniko (set/2026):
 

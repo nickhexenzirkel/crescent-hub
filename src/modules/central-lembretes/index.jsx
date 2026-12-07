@@ -33,7 +33,36 @@ const Ico = ({ d, size=14, stroke='currentColor' }) => (
 /* ═══════════════════════════════════════════════════════════════ */
 // `onlyTabs`: ids liberados (ver Dashboard RH → Configurar Visitante,
 // shared/visitanteConfig.js). undefined = sem restrição, abas de sempre.
-const TODAS_ABAS = ['tarefas', 'lembretes', 'anotacoes', 'unikocall'];
+const TODAS_ABAS = ['ajuda', 'tarefas', 'lembretes', 'anotacoes', 'unikocall'];
+const PASSOS_ATENDIMENTO_GRAVADO = [
+  {
+    titulo: 'Confira a extensão antes de começar',
+    detalhes: [
+      'Verifique se a extensão está ativa e conectada com seu login.',
+      'Faça o teste do microfone e confirme que a barra sobe conforme você fala.',
+      'Confira se o navegador autorizou o acesso ao microfone.',
+    ],
+  },
+  {
+    titulo: 'Atenda a ligação',
+    detalhes: ['Atenda a chamada normalmente pelo WhatsApp.'],
+  },
+  {
+    titulo: 'Toque o aviso e inicie a gravação',
+    detalhes: [
+      'Clique em “Tocar Aviso na Ligação”.',
+      'Logo em seguida, clique em “Iniciar Gravação Manual”.',
+      'Não precisa esperar o aviso terminar: pode clicar em um botão e depois no outro.',
+    ],
+  },
+  {
+    titulo: 'Encerre a ligação e a gravação',
+    detalhes: [
+      'Desligue a ligação no WhatsApp.',
+      'Depois, clique em “Encerrar Gravação Manual”.',
+    ],
+  },
+];
 const CentralLembretes = ({ onBack, authUser, onlyTabs }) => {
   const userName = authUser?.name || 'Colaborador';
   const abasLiberadas = onlyTabs ? TODAS_ABAS.filter(id => onlyTabs.includes(id)) : TODAS_ABAS;
@@ -205,7 +234,7 @@ const CentralLembretes = ({ onBack, authUser, onlyTabs }) => {
             Minhas Tarefas
           </div>
           <div style={{ fontSize:13, color:T.textT, marginTop:2 }}>
-            {activeTab === 'lembretes' ? 'O Uniko te avisa no horário' : activeTab === 'tarefas' ? 'Seu checklist diário e o quanto você concluiu' : 'Suas notas pessoais'} · {userName}
+            {activeTab === 'ajuda' ? 'Como fazer um atendimento gravado no Uniko Call' : activeTab === 'lembretes' ? 'O Uniko te avisa no horário' : activeTab === 'tarefas' ? 'Seu checklist diário e o quanto você concluiu' : activeTab === 'unikocall' ? 'Suas ligações gravadas' : 'Suas notas pessoais'} · {userName}
           </div>
         </div>
         <div style={{ flex:1 }}/>
@@ -255,7 +284,7 @@ const CentralLembretes = ({ onBack, authUser, onlyTabs }) => {
             </div>
           )}
         </div>
-        {activeTab !== 'tarefas' && <button onClick={activeTab === 'lembretes' ? openNewL : openNewN} style={{ display:'flex', alignItems:'center', gap:7, padding:'10px 20px', borderRadius:12, border:'none', cursor:'pointer', background:`linear-gradient(135deg,${T.gold},${T.goldL||T.gold}cc)`, color:'white', fontWeight:700, fontSize:13, fontFamily:'var(--font-body)', boxShadow:`0 3px 12px ${T.gold}44` }}>
+        {['lembretes', 'anotacoes'].includes(activeTab) && <button onClick={activeTab === 'lembretes' ? openNewL : openNewN} style={{ display:'flex', alignItems:'center', gap:7, padding:'10px 20px', borderRadius:12, border:'none', cursor:'pointer', background:`linear-gradient(135deg,${T.gold},${T.goldL||T.gold}cc)`, color:'white', fontWeight:700, fontSize:13, fontFamily:'var(--font-body)', boxShadow:`0 3px 12px ${T.gold}44` }}>
           <Ico d={<><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></>} size={12} stroke="white"/>
           {activeTab === 'lembretes' ? 'Novo Lembrete' : 'Nova Anotação'}
         </button>}
@@ -279,8 +308,15 @@ const CentralLembretes = ({ onBack, authUser, onlyTabs }) => {
       )}
 
       {/* ── ABAS ── */}
-      <div style={{ display:'flex', gap:4, marginBottom:22, padding:'4px', background:T.surfaceSub||'rgba(0,0,0,0.04)', borderRadius:14, width:'fit-content' }}>
+      <div style={{ display:'flex', flexWrap:'wrap', gap:4, marginBottom:22, padding:'4px', background:T.surfaceSub||'rgba(0,0,0,0.04)', borderRadius:14, width:'fit-content', maxWidth:'100%' }}>
         {[
+          {
+            id:'ajuda',
+            label: <span style={{display:'flex',alignItems:'center',gap:6}}>
+              <Ico d={<><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 014.8.8c0 1.7-2.4 2-2.4 3.7"/><path d="M12 17h.01"/></>} size={13}/>
+              Ajuda
+            </span>,
+          },
           {
             id:'tarefas',
             label: <span style={{display:'flex',alignItems:'center',gap:6}}>
@@ -320,6 +356,39 @@ const CentralLembretes = ({ onBack, authUser, onlyTabs }) => {
           }}>{tab.label}</button>
         ))}
       </div>
+
+      {/* ══════════════ ABA AJUDA ══════════════ */}
+      {activeTab === 'ajuda' && (
+        <div style={{ maxWidth:780, margin:'0 auto' }}>
+          <Card style={{ padding:'20px 22px' }} elevated>
+            <div style={{ display:'flex', alignItems:'center', gap:12, marginBottom:20 }}>
+              <img src="/UNIKO_CALL.png" alt="" style={{ width:46, height:46, objectFit:'contain', flexShrink:0 }}/>
+              <div>
+                <div style={{ fontSize:17, fontWeight:700, color:T.text }}>Como fazer um atendimento gravado</div>
+                <div style={{ fontSize:13, color:T.textT, marginTop:3 }}>Siga estes passos durante uma ligação no WhatsApp.</div>
+              </div>
+            </div>
+            <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
+              {PASSOS_ATENDIMENTO_GRAVADO.map((passo, index) => (
+                <div key={passo.titulo} style={{ display:'flex', alignItems:'flex-start', gap:12 }}>
+                  <span style={{ width:28, height:28, borderRadius:'50%', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center',
+                    background:`${T.gold}18`, color:T.gold, fontSize:13, fontWeight:800 }}>{index + 1}</span>
+                  <div style={{ minWidth:0 }}>
+                    <div style={{ fontSize:14, fontWeight:700, color:T.text, marginBottom:5 }}>{passo.titulo}</div>
+                    <ul style={{ margin:0, paddingLeft:19, color:T.textS, fontSize:13, lineHeight:1.7 }}>
+                      {passo.detalhes.map(detalhe => <li key={detalhe}>{detalhe}</li>)}
+                    </ul>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div style={{ marginTop:20, padding:'12px 14px', borderRadius:11, background:`${T.gold}12`, border:`1px solid ${T.gold}40`,
+              color:T.text, fontSize:13, lineHeight:1.6 }}>
+              <strong>Atenção:</strong> desligar a ligação no WhatsApp não encerra a gravação automaticamente. Sempre clique em “Encerrar Gravação Manual” depois de desligar.
+            </div>
+          </Card>
+        </div>
+      )}
 
       {/* ══════════════ ABA LEMBRETES ══════════════ */}
       {activeTab === 'lembretes' && (

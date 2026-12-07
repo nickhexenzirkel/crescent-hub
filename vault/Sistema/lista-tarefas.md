@@ -5,6 +5,9 @@ title: Lista de Tarefas (Meus Lembretes)
 
 Aba nova em **Portal → Minhas Tarefas (ex-Meus Lembretes)**, ao lado de Anotações. Código: `src/modules/central-lembretes/ListaTarefas.jsx` e `src/shared/listaTarefas.js`.
 
+## Ajuda do Uniko Call
+A aba **Ajuda**, antes da Lista de Tarefas, explica o atendimento gravado: verificar login e extensão, testar o microfone e a permissão, atender no WhatsApp, tocar o aviso e iniciar a gravação manual sem esperar o aviso terminar; ao encerrar, desligar no WhatsApp e depois parar a gravação manual. O desligamento da chamada não para a gravação sozinho.
+
 ## O que faz
 - Checklist do dia (navega para dias anteriores e marca/desmarca), tarefas pessoais (todo dia / dias da semana / uma vez só).
 - Gráficos de barras **diário (14 dias), mensal (12 meses) e anual**, mais cartões Hoje/Mês/Ano.

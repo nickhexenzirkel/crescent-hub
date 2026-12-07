@@ -416,8 +416,8 @@ const UnikoSafer = ({ onBack }) => {
   // fim toda vez só pra ver a última mensagem.
   useEffect(() => {
     const el = chatScrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [currentChatMessages]);
+    if (el) el.scrollTop = chatDateFilter ? 0 : el.scrollHeight;
+  }, [currentChatMessages, chatDateFilter]);
 
   // Resultado da busca global de mensagens: seleciona o contato (mesmo que
   // esteja fora da categoria ativa — o resultado só apareceu porque a
@@ -930,7 +930,7 @@ const UnikoSafer = ({ onBack }) => {
   const term = chatSearchTerm.trim().toLowerCase();
   const visibleMessages = currentChatMessages.filter(message => {
     const matchesText = !term || message.text.toLowerCase().includes(term);
-    const matchesDate = !chatDateFilter || dayKey(message.timestamp) === chatDateFilter;
+    const matchesDate = !chatDateFilter || dayKey(message.timestamp) >= chatDateFilter;
     return matchesText && matchesDate;
   });
 
@@ -1232,8 +1232,8 @@ const UnikoSafer = ({ onBack }) => {
                     <input autoFocus value={chatSearchTerm} onChange={e => setChatSearchTerm(e.target.value)} placeholder="Buscar na conversa"
                       style={{ flex: 1, minWidth: 140, padding: '8px 12px', borderRadius: 10, border: `1px solid ${T.border}`, background: T.page, color: T.text, fontSize: 13, outline: 'none', fontFamily: 'var(--font-body)' }} />
                     <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: T.textT, fontSize: 11.5, whiteSpace: 'nowrap' }}>
-                      Data
-                      <input type="date" aria-label="Filtrar mensagens por data" title="Filtrar mensagens por data" value={chatDateFilter}
+                      A partir de
+                      <input type="date" aria-label="Mostrar mensagens a partir desta data" title="Mostrar mensagens a partir desta data" value={chatDateFilter}
                         onChange={e => setChatDateFilter(e.target.value)}
                         style={{ padding: '7px 8px', borderRadius: 9, border: `1px solid ${T.border}`, background: T.page, color: T.text, fontSize: 12, fontFamily: 'var(--font-body)' }} />
                     </label>

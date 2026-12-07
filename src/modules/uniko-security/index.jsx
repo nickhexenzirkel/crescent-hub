@@ -21,7 +21,10 @@ const initials = (name) => (name || '').trim().split(/\s+/).slice(0, 2).map(p =>
 const formatTime = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 const formatDayLabel = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }); };
 const formatDateTime = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
-const dayKey = (iso) => iso.slice(0, 10);
+const dayKey = (iso) => {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
 
 // Recorta um trecho em volta da primeira ocorrência do termo, igual a busca
 // global do WhatsApp mostra só o pedaço relevante da mensagem.
@@ -131,6 +134,7 @@ const UnikoSecurity = ({ onBack }) => {
   const [loadingChat, setLoadingChat] = useState(false);
   const [chatSearchOpen, setChatSearchOpen] = useState(false);
   const [chatSearchTerm, setChatSearchTerm] = useState('');
+  const [chatDateFilter, setChatDateFilter] = useState('');
   const [messageSelectionMode, setMessageSelectionMode] = useState(false);
   const [selectedMessageIds, setSelectedMessageIds] = useState(new Set());
   const [contactModal, setContactModal] = useState(null); // {id, name, notes, tag_ids}
@@ -140,6 +144,7 @@ const UnikoSecurity = ({ onBack }) => {
   const [toast, setToast] = useState('');
   const toastTimer = useRef(null);
   const chatScrollRef = useRef(null);
+  const chatLoadRequestRef = useRef(0);
 
   // ── Backup criptografado (.ukbak) — gerar (tudo ou 1 contato), importar/ler
   // e histórico dos automáticos mensais. Ver unikoSecurityBackup.js no servidor.
@@ -420,13 +425,45 @@ const UnikoSecurity = ({ onBack }) => {
   // de hoje) ficarem de fora — a conversa parecia "travada", nunca mostrando
   // mensagem nova nenhuma, mesmo já salva certinha no banco.
   const CHAT_MESSAGES_LIMIT = 500;
-  const loadChatMessages = async (contactId, { silent = false } = {}) => {
+  const CHAT_MESSAGES_PAGE_SIZE = 1000;
+  const loadChatMessages = async (contactId, { silent = false, sinceDate = '' } = {}) => {
+    const requestId = silent ? null : ++chatLoadRequestRef.current;
     if (!silent) setLoadingChat(true);
-    const { data, error } = await supabase.from('uniko_security_messages')
-      .select('id, sent_at, direction, text, msg_type, media_url').eq('contact_id', contactId)
-      .order('sent_at', { ascending: false }).limit(CHAT_MESSAGES_LIMIT);
+    let data = [], error = null;
+    if (sinceDate && !silent) {
+      const [year, month, day] = sinceDate.split('-').map(Number);
+      const since = new Date(year, month - 1, day).toISOString();
+      for (let offset = 0; ; offset += CHAT_MESSAGES_PAGE_SIZE) {
+        const result = await supabase.from('uniko_security_messages')
+          .select('id, sent_at, direction, text, msg_type, media_url').eq('contact_id', contactId)
+          .gte('sent_at', since).order('sent_at').order('id')
+          .range(offset, offset + CHAT_MESSAGES_PAGE_SIZE - 1);
+        if (result.error) { error = result.error; break; }
+        data = data.concat(result.data || []);
+        if ((result.data || []).length < CHAT_MESSAGES_PAGE_SIZE) break;
+      }
+    } else {
+      let query = supabase.from('uniko_security_messages')
+        .select('id, sent_at, direction, text, msg_type, media_url').eq('contact_id', contactId);
+      if (sinceDate) {
+        const [year, month, day] = sinceDate.split('-').map(Number);
+        query = query.gte('sent_at', new Date(year, month - 1, day).toISOString());
+      }
+      const result = await query.order('sent_at', { ascending: false }).limit(CHAT_MESSAGES_LIMIT);
+      data = result.data || [];
+      error = result.error;
+    }
+    if (!silent && requestId !== chatLoadRequestRef.current) return;
     if (error) { if (!silent) { flash('Erro ao carregar mensagens: ' + error.message); setLoadingChat(false); } return; }
-    setCurrentChatMessages((data || []).reverse().map(r => ({ id: r.id, timestamp: r.sent_at, direction: r.direction, text: r.text, msgType: r.msg_type, mediaUrl: r.media_url })));
+    const messages = (sinceDate && !silent ? data : data.reverse()).map(r => ({
+      id: r.id, timestamp: r.sent_at, direction: r.direction, text: r.text, msgType: r.msg_type, mediaUrl: r.media_url,
+    }));
+    setCurrentChatMessages(previous => {
+      if (!silent || !sinceDate) return messages;
+      const byId = new Map(previous.map(message => [message.id, message]));
+      messages.forEach(message => byId.set(message.id, message));
+      return [...byId.values()].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+    });
     if (!silent) setLoadingChat(false);
   };
 
@@ -445,6 +482,7 @@ const UnikoSecurity = ({ onBack }) => {
     setSelectedContactId(id);
     setChatSearchOpen(false);
     setChatSearchTerm('');
+    setChatDateFilter('');
     setMessageSelectionMode(false);
     setSelectedMessageIds(new Set());
     nearBottomRef.current = true; // toda conversa nova abre já no final
@@ -491,9 +529,9 @@ const UnikoSecurity = ({ onBack }) => {
   // spinner) pra não piscar a tela a cada ciclo.
   useEffect(() => {
     if (!selectedContactId) return;
-    const t = setInterval(() => loadChatMessages(selectedContactId, { silent: true }), CHAT_POLL_MS);
+    const t = setInterval(() => loadChatMessages(selectedContactId, { silent: true, sinceDate: chatDateFilter }), CHAT_POLL_MS);
     return () => clearInterval(t);
-  }, [selectedContactId]);
+  }, [selectedContactId, chatDateFilter]);
 
   // Abre a conversa já na mensagem mais recente, igual ao WhatsApp de
   // verdade, em vez de começar do topo — mas só refaz isso sozinho se o
@@ -503,6 +541,18 @@ const UnikoSecurity = ({ onBack }) => {
     if (el && nearBottomRef.current) el.scrollTop = el.scrollHeight;
   }, [currentChatMessages]);
 
+  useEffect(() => {
+    const el = chatScrollRef.current;
+    if (!el) return;
+    if (chatDateFilter) {
+      el.scrollTop = 0;
+      nearBottomRef.current = false;
+    } else if (selectedContactId) {
+      el.scrollTop = el.scrollHeight;
+      nearBottomRef.current = true;
+    }
+  }, [chatDateFilter]);
+
   const openMessageResult = async (contactId) => {
     // Contato fora da lista local (lista velha/incompleta): busca ele direto, entra no
     // setor dele e só então abre — antes selecionava um id que a tela não conhecia.
@@ -511,6 +561,7 @@ const UnikoSecurity = ({ onBack }) => {
       if (c) { setContacts(prev => prev.some(x => x.id === c.id) ? prev : [...prev, c]); setActiveCategory(c.category || 'faturamento'); }
     }
     setSelectedContactId(contactId);
+    setChatDateFilter('');
     setMessageSelectionMode(false);
     setSelectedMessageIds(new Set());
     loadChatMessages(contactId);
@@ -603,20 +654,24 @@ const UnikoSecurity = ({ onBack }) => {
 
   // ── Render: mensagens do chat ────────────────────────────────────────
   const term = chatSearchTerm.trim().toLowerCase();
-  const visibleMessages = term ? currentChatMessages.filter(m => m.text.toLowerCase().includes(term)) : currentChatMessages;
+  const visibleMessages = currentChatMessages.filter(message => {
+    const matchesText = !term || String(message.text || '').toLowerCase().includes(term);
+    const matchesDate = !chatDateFilter || dayKey(message.timestamp) >= chatDateFilter;
+    return matchesText && matchesDate;
+  });
   const dividerStyle = { alignSelf: 'center', textAlign: 'center', fontSize: 11, fontWeight: 700, color: T.textT, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 20, padding: '4px 14px', margin: '16px auto 8px', width: 'fit-content' };
 
   const renderChat = () => {
     if (loadingChat) return <div style={{ padding: 40, textAlign: 'center', color: T.textT, fontSize: 13 }}>Carregando conversa…</div>;
+    if ((term || chatDateFilter) && visibleMessages.length === 0) {
+      return <div style={{ alignSelf: 'center', textAlign: 'center', color: T.textT, fontSize: 12.5, padding: '20px 0' }}>Nenhuma mensagem encontrada.</div>;
+    }
     if (currentChatMessages.length === 0) {
       return (
         <div style={{ margin: '40px 24px', padding: 28, textAlign: 'center', color: T.textT, fontSize: 13, background: T.surface, border: `1px dashed ${T.border}`, borderRadius: 16 }}>
           Nenhuma mensagem chegou ainda pra esse contato.
         </div>
       );
-    }
-    if (term && visibleMessages.length === 0) {
-      return <div style={{ alignSelf: 'center', textAlign: 'center', color: T.textT, fontSize: 12.5, padding: '20px 0' }}>Nenhuma mensagem encontrada.</div>;
     }
     let lastDay = null;
     return visibleMessages.map((m, i) => {
@@ -859,11 +914,35 @@ const UnikoSecurity = ({ onBack }) => {
                 )}
 
                 {chatSearchOpen && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderBottom: `1px solid ${T.border}`, background: T.surface, flexShrink: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderBottom: `1px solid ${T.border}`, background: T.surface, flexShrink: 0, flexWrap: 'wrap' }}>
                     <input autoFocus value={chatSearchTerm} onChange={e => setChatSearchTerm(e.target.value)} placeholder="Buscar na conversa"
-                      style={{ flex: 1, padding: '8px 12px', borderRadius: 10, border: `1px solid ${T.border}`, background: T.page, color: T.text, fontSize: 13, outline: 'none', fontFamily: 'var(--font-body)' }} />
-                    {term && <span style={{ fontSize: 11.5, color: T.textT, flexShrink: 0 }}>{visibleMessages.length} resultado{visibleMessages.length === 1 ? '' : 's'}</span>}
-                    <button onClick={() => { setChatSearchOpen(false); setChatSearchTerm(''); }} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: T.textT, display: 'flex' }}><IcoClose /></button>
+                      style={{ flex: 1, minWidth: 140, padding: '8px 12px', borderRadius: 10, border: `1px solid ${T.border}`, background: T.page, color: T.text, fontSize: 13, outline: 'none', fontFamily: 'var(--font-body)' }} />
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: T.textT, fontSize: 11.5, whiteSpace: 'nowrap' }}>
+                      A partir de
+                      <input type="date" aria-label="Mostrar mensagens a partir desta data" title="Mostrar mensagens a partir desta data" value={chatDateFilter}
+                        onChange={event => {
+                          const date = event.target.value;
+                          setChatDateFilter(date);
+                          nearBottomRef.current = !date;
+                          loadChatMessages(selectedContactId, { sinceDate: date });
+                        }}
+                        style={{ padding: '7px 8px', borderRadius: 9, border: `1px solid ${T.border}`, background: T.page, color: T.text, fontSize: 12, fontFamily: 'var(--font-body)' }} />
+                    </label>
+                    {chatDateFilter && (
+                      <button onClick={() => {
+                        setChatDateFilter('');
+                        nearBottomRef.current = true;
+                        loadChatMessages(selectedContactId);
+                      }} style={btnStyle('secondary')}>Limpar data</button>
+                    )}
+                    {(term || chatDateFilter) && <span style={{ fontSize: 11.5, color: T.textT, flexShrink: 0 }}>{visibleMessages.length} resultado{visibleMessages.length === 1 ? '' : 's'}</span>}
+                    <button onClick={() => {
+                      setChatSearchOpen(false);
+                      setChatSearchTerm('');
+                      setChatDateFilter('');
+                      nearBottomRef.current = true;
+                      loadChatMessages(selectedContactId);
+                    }} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: T.textT, display: 'flex' }}><IcoClose /></button>
                   </div>
                 )}
 
