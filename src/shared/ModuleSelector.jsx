@@ -6,7 +6,7 @@ import { SettingsModal } from './SettingsModal';
    A órbita — o anel de bolhas com o Uniko no meio — saiu em set/2026; o
    código dela está no histórico do git (antes do commit que tirou o
    interruptor do Dashboard RH). No celular os módulos ficam num carrossel horizontal com profundidade. */
-import { MenuLayoutNovo, WIDGETS_NOVO } from './MenuLayoutNovo';
+import { AtalhosRapidosMobile, MenuLayoutNovo, WIDGETS_NOVO } from './MenuLayoutNovo';
 /* O catálogo de atalhos são as próprias abas internas dos módulos (Portal,
    Prisma Store, Central Alexa, Oficina Estelar) — reunidas em shared/atalhos.jsx
    a partir das listas que cada módulo exporta, sem cópia local. */
@@ -822,50 +822,86 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
             onPointerMove={acompanharGestoCarrossel}
             onPointerUp={finalizarGestoCarrossel}
             onPointerCancel={() => { gestoCarrossel.current = null; setCarrosselArraste(0); }}>
-            <div style={{position:'relative', height:190, transformStyle:'preserve-3d'}}>
+            <div style={{position:'relative', height:'min(calc(84vw + 10px), 440px)', transformStyle:'preserve-3d'}}>
+              <div aria-hidden="true" style={{position:'absolute', left:'50%', top:-16,
+                width:'min(calc(84vw + 32px), 422px)', aspectRatio:'1', borderRadius:'50%',
+                transform:'translateX(-50%)', pointerEvents:'none', zIndex:0,
+                border:T.dark ? '8px solid rgba(151,205,232,.12)' : '8px solid rgba(145,201,232,.2)',
+                background:T.dark ? 'rgba(132,187,218,.04)' : 'rgba(255,255,255,.16)',
+                boxShadow:T.dark ? 'inset 0 0 0 8px rgba(255,255,255,.035), 0 12px 36px rgba(0,0,0,.12)'
+                  : 'inset 0 0 0 8px rgba(255,255,255,.35), 0 12px 36px rgba(80,145,185,.09)'}}/>
               {opcoesCarrossel.map(({ posicao, indice }) => {
                 const m = mods[indice];
                 if (!m) return null;
                 const selecionado = posicao === 0;
                 const { color: mColor, bg: mBg } = getModuleColor(m);
+                const vidro = T.dark
+                  ? selecionado
+                    ? 'linear-gradient(145deg, rgba(61,79,99,.88), rgba(37,53,72,.80) 58%, rgba(52,70,89,.86))'
+                    : 'linear-gradient(145deg, rgba(89,111,132,.48), rgba(48,66,85,.42))'
+                  : selecionado
+                    ? 'linear-gradient(145deg, rgba(255,255,255,.96), rgba(246,252,255,.84) 56%, rgba(230,244,252,.78))'
+                    : 'linear-gradient(145deg, rgba(255,255,255,.54), rgba(231,244,251,.36))';
+                const bordaVidro = selecionado
+                  ? (T.dark ? 'rgba(160,211,235,.68)' : `${mColor}88`)
+                  : (T.dark ? 'rgba(195,222,239,.28)' : 'rgba(129,169,194,.38)');
                 return (
                   <button key={m.id}
                     className="mob-card"
                     onClick={() => {
                       if (ignorarCliqueCarrossel.current) return;
-                      onSelect(m.atalho ? m.modulo : m.id, m.tab);
+                      if (selecionado) onSelect(m.atalho ? m.modulo : m.id, m.tab);
+                      else setCarrosselIndice(indice);
                     }}
-                    style={{position:'absolute', left:'50%', top:selecionado ? 0 : '9%',
-                      width:selecionado ? '58%' : '48%', height:selecionado ? '100%' : '82%',
-                      minWidth:0, display:'flex', flexDirection:'column',
-                      alignItems:'center', justifyContent:'center', gap:selecionado ? 10 : 7,
-                      padding:selecionado ? '14px 10px' : '10px 6px',
-                      background:selecionado ? T.surface : (T.surfaceSub || T.surface),
-                      border:`1px solid ${selecionado ? mColor+'88' : T.border}`,
-                      borderRadius:18, boxShadow:selecionado ? `0 8px 24px ${mColor}22` : 'none',
-                      zIndex:selecionado ? 2 : 1,
+                    aria-label={selecionado ? `Abrir ${m.label}` : `Selecionar ${m.label}`}
+                    aria-pressed={selecionado}
+                    style={{position:'absolute', left:'50%', top:selecionado ? 0 : '8%',
+                      width:selecionado ? 'min(84vw, 390px)' : 'min(68vw, 286px)',
+                      height:selecionado ? 'min(84vw, 390px)' : 'min(68vw, 286px)',
+                      boxSizing:'border-box', minWidth:0, display:'flex', flexDirection:'column',
+                      alignItems:'center', justifyContent:'center', gap:selecionado ? 13 : 8,
+                      padding:selecionado ? '20px 14px' : '15px 10px',
+                      background:vidro,
+                      backdropFilter:'blur(18px) saturate(1.35)',
+                      WebkitBackdropFilter:'blur(18px) saturate(1.35)',
+                      border:`1px solid ${bordaVidro}`,
+                      borderRadius:'50%',
+                      boxShadow:selecionado
+                        ? `0 20px 48px ${T.dark ? 'rgba(0,0,0,.24)' : 'rgba(62,123,164,.18)'}, 0 0 0 5px ${T.dark ? 'rgba(165,215,239,.08)' : 'rgba(133,194,225,.12)'}, inset 0 2px 7px rgba(255,255,255,.92), inset 0 -12px 24px rgba(98,159,194,.11)`
+                        : `0 12px 28px ${T.dark ? 'rgba(0,0,0,.18)' : 'rgba(62,123,164,.08)'}, inset 0 1px 5px rgba(255,255,255,.78)`,
+                      opacity:selecionado ? 1 : .78,
+                      overflow:'hidden',
+                      zIndex:selecionado ? 3 : 1,
                       transform:selecionado
                         ? 'translateX(-50%) rotateY(0deg) scale(1)'
                         : posicao < 0
-                          ? 'translateX(-155%) rotateY(42deg) scale(.86)'
-                          : 'translateX(55%) rotateY(-42deg) scale(.86)',
+                          ? 'translateX(-140%) rotateY(12deg) scale(.96)'
+                          : 'translateX(40%) rotateY(-12deg) scale(.96)',
                       transformOrigin:'center center', transformStyle:'preserve-3d',
                       backfaceVisibility:'hidden',
-                      transition:'transform 460ms cubic-bezier(.22,.75,.25,1), box-shadow 300ms ease, border-color 300ms ease',
+                      transition:'transform 520ms cubic-bezier(.22,.75,.25,1), box-shadow 300ms ease, border-color 300ms ease, opacity 300ms ease',
                       cursor:'pointer', fontFamily:'var(--font-body)', color:T.text,
                       WebkitTapHighlightColor:'transparent'}}>
-                    <span style={{width:selecionado ? 56 : 44, height:selecionado ? 56 : 44,
-                      borderRadius:15, background:mBg,
-                      border:`1px solid ${mColor}22`, display:'flex', alignItems:'center',
-                      justifyContent:'center', color:mColor, flexShrink:0}}>
-                      {React.cloneElement(m.icon, {width:selecionado ? 28 : 23, height:selecionado ? 28 : 23})}
+                    <span aria-hidden="true" style={{position:'absolute', inset:6, borderRadius:'50%',
+                      border:'1px solid rgba(255,255,255,.62)', pointerEvents:'none',
+                      background:'linear-gradient(145deg, rgba(255,255,255,.34), transparent 43%, transparent 76%, rgba(255,255,255,.12))'}}/>
+                    <span style={{position:'relative', zIndex:1, width:'clamp(68px, 20vw, 96px)', height:'clamp(68px, 20vw, 96px)',
+                      borderRadius:'50%', background:T.dark ? `${mColor}26` : (mBg || `${mColor}18`),
+                      border:`1px solid ${mColor}30`, display:'flex', alignItems:'center',
+                      justifyContent:'center', color:mColor, flexShrink:0,
+                      boxShadow:'inset 0 1px 3px rgba(255,255,255,.72), 0 5px 12px rgba(74,135,171,.08)'}}>
+                      {React.cloneElement(m.icon, {width:selecionado ? 40 : 27, height:selecionado ? 40 : 27})}
                     </span>
-                    <span style={{fontSize:selecionado ? 14 : 11, lineHeight:1.25, fontWeight:selecionado ? 750 : 600,
+                    <span style={{position:'relative', zIndex:1, width:selecionado ? '78%' : '76%', maxWidth:'100%',
+                      boxSizing:'border-box', fontSize:selecionado ? 'clamp(17px, 5vw, 24px)' : 'clamp(11px, 3vw, 16px)',
+                      lineHeight:1.16, fontWeight:selecionado ? 750 : 650,
                       textAlign:'center', display:'-webkit-box', WebkitLineClamp:2,
                       WebkitBoxOrient:'vertical', overflow:'hidden', overflowWrap:'anywhere'}}>
                       {m.label}
                     </span>
-                    <span style={{fontSize:selecionado ? 11 : 9, lineHeight:1.2, color:T.textT, textAlign:'center',
+                    <span style={{position:'relative', zIndex:1, width:selecionado ? '80%' : '76%', maxWidth:'100%',
+                      boxSizing:'border-box', fontSize:selecionado ? 'clamp(12px, 3.8vw, 18px)' : 'clamp(9px, 2.7vw, 14px)',
+                      lineHeight:1.25, color:T.textT, textAlign:'center',
                       display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical',
                       overflow:'hidden', overflowWrap:'anywhere'}}>
                       {m.sub}
@@ -880,7 +916,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
                 style={{width:32, height:32, borderRadius:10, border:`1px solid ${T.border}`,
                   background:T.surface, color:T.textS, display:'grid', placeItems:'center',
                   fontSize:18, cursor:'pointer'}}>‹</button>
-              <span>Arraste para trocar · Toque para abrir<br/>{mods.length ? carrosselIndice + 1 : 0} de {mods.length}</span>
+              <span>Arraste ou toque nas laterais para escolher<br/>Toque no círculo central para abrir · {mods.length ? carrosselIndice + 1 : 0} de {mods.length}</span>
               <button onClick={() => moverCarrossel(1)} aria-label="Próximo módulo"
                 style={{width:32, height:32, borderRadius:10, border:`1px solid ${T.border}`,
                   background:T.surface, color:T.textS, display:'grid', placeItems:'center',
@@ -949,6 +985,13 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
             );
           })}
         </div>
+        )}
+
+        {!reorderMode && !atalhoMode && (
+          <AtalhosRapidosMobile authUser={authUser} onSelect={onSelect}
+            tarefasPermitidas={abaPermitidaTela('colaborador', 'lembretes')}
+            agendaPermitida={abaPermitidaTela('colaborador', 'eventos')}
+            onAbrirConfiguracoes={() => { setPainelConfig('theme'); setShowSettings(true); }}/>
         )}
 
         {showSettings && <SettingsModal activeTheme={activeTheme} onTheme={handleTheme} painelInicial={painelConfig} onClose={()=>setShowSettings(false)}/>}

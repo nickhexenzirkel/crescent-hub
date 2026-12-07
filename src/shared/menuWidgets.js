@@ -142,12 +142,12 @@ export const useMissoesAndamento = (authUser, max = 3) => {
 
 /* Tarefas de HOJE (Minhas Tarefas → Lista de Tarefas): as pessoais + o cronograma de faturamento
    do dia da semana (só pra quem é do setor). Dá pra marcar direto daqui. Recarrega ao voltar pra aba. */
-export const useTarefasHoje = (authUser) => {
+export const useTarefasHoje = (authUser, ativo = true) => {
   const nome = authUser?.name;
   const [estado, setEstado] = useState({ carregando: true, lista: null, fat: false });
   const ref = useRef(null);
   useEffect(() => {
-    if (!nome) return undefined;
+    if (!ativo || !nome) return undefined;
     let vivo = true;
     const ler = async () => {
       try {
@@ -163,7 +163,7 @@ export const useTarefasHoje = (authUser) => {
     document.addEventListener('visibilitychange', volta);
     const sair = aoMudarTarefas(ler);
     return () => { vivo = false; sair(); document.removeEventListener('visibilitychange', volta); };
-  }, [nome]);
+  }, [nome, ativo]);
 
   const dia = hojeIso();
   const { pessoais, fat } = estado.lista ? itensDoDia(estado.lista, estado.crono, dia) : { pessoais: [], fat: [] };
@@ -193,6 +193,35 @@ export const useEventosHoje = () => {
     return () => { vivo = false; };
   }, []);
   return evts;
+};
+
+export const useProximosEventos = (max = 2, ativo = true) => {
+  const [eventos, setEventos] = useState(null);
+  useEffect(() => {
+    if (!ativo) return undefined;
+    let vivo = true;
+    const hoje = localDateStr(new Date());
+    supabase.from('calendar_events').select('id,title,event_date,event_time')
+      .gte('event_date', hoje)
+      .order('event_date', { ascending: true })
+      .order('event_time', { ascending: true })
+      .limit(max)
+      .then(({ data, error }) => {
+        if (!vivo) return;
+        if (error) {
+          console.warn('[agenda-mobile] Não foi possível carregar os próximos eventos:', error.message);
+          setEventos([]);
+          return;
+        }
+        setEventos(Array.isArray(data) ? data : []);
+      }, (error) => {
+        if (!vivo) return;
+        console.warn('[agenda-mobile] Não foi possível carregar os próximos eventos:', error);
+        setEventos([]);
+      });
+    return () => { vivo = false; };
+  }, [max, ativo]);
+  return eventos;
 };
 
 /* Janela em que o catálogo conta como "atualizado". O Admin da loja regrava o
@@ -393,7 +422,7 @@ const itemCorreio = (r) => ({
   corpo: r.descricao || '', imagem: r.imagem_url || null,
 });
 
-export const useCaixaEntrada = (authUser) => {
+export const useCaixaEntrada = (authUser, ativo = true) => {
   const nome = authUser?.name;
   const cpf = soDigitos(authUser?.cpf);
   const chave = caixaKey(authUser);
@@ -508,7 +537,7 @@ export const useCaixaEntrada = (authUser) => {
   }, [desde, consultar]);
 
   useEffect(() => {
-    if (!nome || !authUser?.id) return;
+    if (!ativo || !nome || !authUser?.id) return;
     const buscar = () => consultar(new Date(Date.now() - CAIXA_DIAS * 864e5).toISOString(), null, CAIXA_MAX);
     buscar();
     const poll = setInterval(buscar, CAIXA_POLL_MS);
@@ -562,7 +591,7 @@ export const useCaixaEntrada = (authUser) => {
       .subscribe();
 
     return () => { clearInterval(poll); try { supabase.removeChannel(ch); } catch { /* ignora */ } };
-  }, [nome, consultar, juntar, authUser?.id]);
+  }, [ativo, nome, consultar, juntar, authUser?.id]);
 
   const salvar = (next) => {
     setLidos(next);

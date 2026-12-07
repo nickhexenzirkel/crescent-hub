@@ -1,11 +1,15 @@
 ---
 name: module-selector-orbita
-description: "Tela de seleção de módulos (ModuleSelector.jsx) — mobile em lista, desktop em órbita elíptica ao redor do mascote"
+description: "Tela de seleção de módulos (ModuleSelector.jsx) — seletor circular mobile e órbita elíptica desktop"
 metadata: 
   type: project
 ---
 
-A tela pós-login (`src/shared/ModuleSelector.jsx`) foi redesenhada (set/2026): no celular é um **carrossel circular horizontal em efeito coverflow**, sem órbita completa. O módulo selecionado fica em destaque no centro e os vizinhos aparecem recuados nas laterais; os 16 módulos continuam na sequência circular, com título/subtítulo, gesto horizontal, rotação 3D durante o arraste, setas e toque para abrir. As listas de atalhos e organização continuam verticais. No desktop é uma **órbita** — o mascote Uniko no centro, 3 anéis elípticos decorativos, e os módulos em bolhas circulares distribuídas igualmente ao redor (ângulo = `-90 + (360/N)*i`, N=nº de módulos visíveis, projetado numa elipse RX=44%/RY=35% do container).
+A tela pós-login (`src/shared/ModuleSelector.jsx`) no celular usa um **carrossel horizontal de círculos com profundidade**, sem órbita completa: o módulo selecionado fica em destaque no centro e os vizinhos aparecem menores e recuados nas laterais. Os módulos percorrem a sequência circular; há gesto horizontal, setas, seleção ao tocar nos círculos laterais e abertura ao tocar no círculo central. As listas de atalhos e organização continuam verticais.
+
+Abaixo do carrossel, os acessos rápidos mostram Tarefas de hoje, Caixa de entrada, Agenda e Configurações. Tarefas e Agenda respeitam as permissões por cargo/visitante e os painéis desligados pelo RH; a caixa reutiliza a janela e as rotas do widget existente. A Agenda resume os próximos eventos consultados em `calendar_events`.
+
+No desktop é uma **órbita** — o mascote Uniko no centro, 3 anéis elípticos decorativos, e os módulos em bolhas circulares distribuídas igualmente ao redor (ângulo = `-90 + (360/N)*i`, N=nº de módulos visíveis, projetado numa elipse RX=44%/RY=35% do container).
 
 9º módulo "Informações Adicionais" (Instalar App + Sobre o Uniko em abas, [[info-adicional-modulo]]) foi acrescentado no fim de `ORBIT_DEFAULT` — os botões flutuantes que existiam antes por cima da tela toda foram removidos.
 

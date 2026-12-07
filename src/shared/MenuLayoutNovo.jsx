@@ -4,7 +4,7 @@ import { T } from '../contexts/theme';
 import { AvatarCircle } from './components';
 import { NAV } from '../modules/central-colaborador/Sidebar';
 import { novidadesAtivas } from './novidades';
-import { useCheckinHoje, usePrismaResumo, usePontoResumo, useComunicadosResumo, useMissoesAndamento, useCaixaEntrada, useEventosHoje, useTarefasHoje, useTarefasFixadas } from './menuWidgets';
+import { useCheckinHoje, usePrismaResumo, usePontoResumo, useComunicadosResumo, useMissoesAndamento, useCaixaEntrada, useEventosHoje, useProximosEventos, useTarefasHoje, useTarefasFixadas } from './menuWidgets';
 import { usePaineisOcultos } from './paineisConfig';
 import { setPendingJoin } from './gameInvites';
 import { setPendingListInvite } from './listShares';
@@ -1343,6 +1343,101 @@ const WidgetCaixa = ({ tam, authUser, onSelect, ...moldura }) => {
       </div>
       {janela}
     </Moldura>
+  );
+};
+
+const AtalhoMobile = ({ cor, icone, titulo, detalhe, selo, onClick, expandido = false, style }) => (
+  <button onClick={onClick}
+    style={{ minWidth:0, minHeight:expandido ? 124 : 112, padding:14, display:'flex', flexDirection:'column',
+      alignItems:'flex-start', justifyContent:'space-between', gap:10, textAlign:'left',
+      border:`1px solid ${T.border}`, borderRadius:20, background:T.surface, color:T.text,
+      boxShadow:T.sh, cursor:'pointer', fontFamily:'var(--font-body)', WebkitTapHighlightColor:'transparent',
+      ...style }}>
+    <span style={{ width:'100%', display:'flex', alignItems:'center', justifyContent:'space-between', gap:8 }}>
+      <span style={{ width:38, height:38, flexShrink:0, display:'grid', placeItems:'center',
+        borderRadius:13, background:cor+'18', color:cor }}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{icone}</svg>
+      </span>
+      {selo !== undefined && <span style={{ minWidth:21, height:21, padding:'0 6px', boxSizing:'border-box',
+        display:'grid', placeItems:'center', borderRadius:11, background:cor, color:'#fff',
+        fontSize:11, fontWeight:800, fontVariantNumeric:'tabular-nums' }}>{selo}</span>}
+    </span>
+    <span style={{ minWidth:0, width:'100%' }}>
+      <span style={{ display:'block', fontSize:13, fontWeight:750, lineHeight:1.2 }}>{titulo}</span>
+      <span style={{ display:'-webkit-box', marginTop:4, color:T.textT, fontSize:11.5, lineHeight:1.3,
+        WebkitLineClamp:2, WebkitBoxOrient:'vertical', overflow:'hidden', overflowWrap:'anywhere' }}>{detalhe}</span>
+    </span>
+  </button>
+);
+
+export const AtalhosRapidosMobile = ({ authUser, onSelect, tarefasPermitidas, agendaPermitida, onAbrirConfiguracoes }) => {
+  const ocultos = usePaineisOcultos();
+  const mostrarTarefas = tarefasPermitidas && !ocultos.tarefas;
+  const mostrarAgenda = agendaPermitida && !ocultos.eventos;
+  const mostrarCaixa = !ocultos.caixa;
+  const tarefas = useTarefasHoje(authUser, mostrarTarefas);
+  const agenda = useProximosEventos(2, mostrarAgenda);
+  const caixa = useCaixaEntrada(authUser, mostrarCaixa);
+  const [caixaAberta, setCaixaAberta] = useState(false);
+  const [expandido, setExpandido] = useState(null);
+  const pendentes = tarefas.itens.filter(item => !item.feita).length;
+  const ultimaNotificacao = caixa.itens.find(item => !item.lido) || caixa.itens[0];
+  const resumoAgenda = agenda === null ? 'Carregando próximos eventos…'
+    : agenda.length ? agenda.map(evento => {
+      const data = evento.event_date
+        ? new Date(`${evento.event_date}T12:00:00`).toLocaleDateString('pt-BR', { day:'2-digit', month:'short' })
+        : '';
+      return [data, evento.event_time, evento.title].filter(Boolean).join(' · ');
+    }).join('  •  ')
+    : 'Nenhum evento próximo';
+
+  const abrirItemCaixa = (item) => {
+    caixa.marcarLido(item.id);
+    if (item.tipo === 'convite' && conviteRecente(item)) setPendingJoin(item.jogo, item.sala);
+    if (item.tipo === 'lista_compartilhada') setPendingListInvite(item.shareId);
+    setCaixaAberta(false);
+    onSelect(item.destino[0], item.destino[1]);
+  };
+  return (
+    <>
+      <section aria-label="Acessos rápidos" style={{ padding:'0 16px 24px' }}>
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(2,minmax(0,1fr))', gap:10 }}>
+          {mostrarTarefas && (
+            <AtalhoMobile cor="#30B0C7"
+              icone={<><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></>}
+              titulo="Tarefas de hoje"
+              detalhe={tarefas.carregando ? 'Carregando tarefas…'
+                : tarefas.erro ? 'Não foi possível carregar'
+                : pendentes ? `${pendentes} pendente${pendentes === 1 ? '' : 's'} de ${tarefas.total}`
+                : tarefas.total ? 'Tudo concluído por hoje' : 'Ver sua lista de tarefas'}
+              selo={tarefas.carregando || tarefas.erro ? '—' : pendentes}
+              onClick={() => onSelect('colaborador', 'lembretes')}/>
+          )}
+          {mostrarCaixa && (
+            <AtalhoMobile cor="#5E5CE6"
+              icone={<><path d="M4 4h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2z"/><path d="M22 6l-10 7L2 6"/></>}
+              titulo="Caixa de entrada"
+              detalhe={ultimaNotificacao ? ultimaNotificacao.titulo : 'Tudo em dia por aqui'}
+              selo={caixa.naoLidos > 99 ? '99+' : caixa.naoLidos}
+              onClick={() => setCaixaAberta(true)}/>
+          )}
+          {mostrarAgenda && (
+            <AtalhoMobile expandido style={{ gridColumn:'span 2' }} cor="#FF375F"
+              icone={<><rect x="3" y="4" width="18" height="17" rx="2.5"/><path d="M16 2v4M8 2v4M3 9h18"/><path d="M8 13h3M8 17h3"/></>}
+              titulo="Agenda"
+              detalhe={resumoAgenda}
+              onClick={() => onSelect('colaborador', 'eventos')}/>
+          )}
+          <AtalhoMobile cor={T.gold}
+            icone={<><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></>}
+            titulo="Configurações" detalhe="Tema, conta e preferências"
+            onClick={onAbrirConfiguracoes}/>
+        </div>
+      </section>
+      {caixaAberta && <CaixaJanela caixa={caixa} expandidoInicial={expandido}
+        onFechar={() => { setCaixaAberta(false); setExpandido(null); }} onAbrirItem={abrirItemCaixa}/>}
+    </>
   );
 };
 
