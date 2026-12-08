@@ -175,9 +175,12 @@ const extractTipo = (text, filename = '') => {
 /* IR retido por alíquota: também alimenta as linhas de impostos do modelo Piauí. */
 const ALIQUOTAS = { peca: [1.2, 5.85], servico: [4.8, 9.45], abast: [0.24, 1.24] };
 const ORDEM = ['peca', 'servico', 'abast'];
+const extrairIrLinhas = (norm) => [...norm.matchAll(
+  /NAO OPT(?:ANTE)?\.?\s+DO SIMPLES NACIONAL\s+([\d,]+)\s*%\s*=\s*R\$\s*([\d.,]+)/g,
+)].map((m) => ({ aliquota: parseMoedaBr(m[1]), valor: parseMoedaBr(m[2]) }));
+
 const extrairIr = (norm) => {
-  const linhas = [...norm.matchAll(/NAO OPT(?:ANTE)?\.?\s+DO SIMPLES NACIONAL\s+([\d,]+)\s*%\s*=\s*R\$\s*([\d.,]+)/g)]
-    .map((m) => ({ aliquota: parseMoedaBr(m[1]), valor: parseMoedaBr(m[2]) }));
+  const linhas = extrairIrLinhas(norm);
   const dispensado = /DISPENSADOS DA RETENCAO DO IMPOSTO/.test(norm);
   if (!linhas.length) return dispensado ? { peca: 0, servico: 0, abast: 0 } : null;
   const out = { peca: null, servico: null, abast: null };
@@ -189,6 +192,12 @@ const extrairIr = (norm) => {
   if (linhas.length === ORDEM.length) for (const { i, valor } of sem) { const nat = ORDEM[i]; if (nat && out[nat] === null) out[nat] = valor; }
   for (const k of ORDEM) if (out[k] === null) out[k] = 0;
   return out;
+};
+
+const extrairDescontoCliente = (norm) => {
+  const m = /DESCONTO\s+DO\s+CLIENTE\s*:?\s*(-?[\d,]+)\s*%\s*\(\s*R\$\s*([\d.,]+)\s*\)/.exec(norm);
+  if (!m) return { percentual: null, valor: null };
+  return { percentual: parseMoedaBr(m[1]), valor: parseMoedaBr(m[2]) };
 };
 
 const TOTAL = /REEMBOLSO\s+DE\s+SERVICOS\s+DE|TOTAL\s+DA\s+FATURA\s+DE\s+CONSUMO/;
@@ -218,6 +227,30 @@ export const itemsParaTexto = (items) => {
   return out;
 };
 
+const paraCentavos = (valor) => Math.round(valor * 100);
+
+export const calcularValoresDetran = (nota) => {
+  if (!Number.isFinite(nota?.valorReembolso)
+    || !Number.isFinite(nota?.valorDescontoCliente)
+    || !nota?.irRetido
+    || !Array.isArray(nota.irRetencoes)
+    || nota.irRetencoes.some((linha) => !Number.isFinite(linha?.valor))) return null;
+
+  const valorBruto = paraCentavos(nota.valorReembolso);
+  const valorDescontoAdministrativo = paraCentavos(Math.abs(nota.valorDescontoCliente));
+  const valorIrRetido = nota.irRetencoes.reduce((total, linha) => total + paraCentavos(linha.valor), 0);
+  return {
+    valorBruto: valorBruto / 100,
+    valorDescontoAdministrativo: valorDescontoAdministrativo / 100,
+    valorIrRetido: valorIrRetido / 100,
+    valorLiquido: (valorBruto - valorDescontoAdministrativo - valorIrRetido) / 100,
+    irRetencoes: nota.irRetencoes.map((linha) => ({
+      aliquota: linha.aliquota,
+      valor: paraCentavos(linha.valor) / 100,
+    })),
+  };
+};
+
 /** O que a nota não trouxe e o modelo escolhido precisa (lista vazia = pode gerar). */
 export const faltaNoModelo = (nota, modelo) => {
   const f = [];
@@ -233,7 +266,13 @@ export const faltaNoModelo = (nota, modelo) => {
     if (nota.quantidadeTransacoes == null) f.push('Não achei a quantidade de transações no relatório de consumo.');
   } else if (modelo === 'detran') {
     if (nota.valorReembolso == null) f.push('Não achei o valor de REEMBOLSO DE SERVIÇOS DE ABAST na discriminação.');
+    if (nota.valorDescontoCliente == null) f.push('Não achei o DESCONTO DO CLIENTE na discriminação.');
+    if (nota.irRetido == null) f.push('Não achei as retenções de IR na discriminação.');
     if (!nota.competencia && !nota.mesReferencia) f.push('Não achei o mês e o ano de referência da nota.');
+    const valores = calcularValoresDetran(nota);
+    if (valores && nota.valorLiquido != null && paraCentavos(nota.valorLiquido) !== paraCentavos(valores.valorLiquido)) {
+      f.push(`O repasse final calculado (R$ ${formatarReais(valores.valorLiquido)}) não confere com o valor líquido informado na nota (R$ ${formatarReais(nota.valorLiquido)}). Confira a NFS-e.`);
+    }
   } else {
     if (nota.valorBruto == null) f.push('Não achei o valor bruto na discriminação.');
     if (!nota.mesReferencia) f.push('Não achei o período faturado, então não sei o mês.');
@@ -295,6 +334,8 @@ export const lerNota = async (arquivo) => {
     const mLiqNfse = /VALOR\s+LIQUIDO\s+DA\s+NF\s*-?\s*S\s*-?\s*E\s*:?\s*R\$\s*([\d.,]+)/.exec(norm);
     const valorLiquidoNfse = mLiqNfse ? parseMoedaBr(mLiqNfse[1]) : null;
     const irRetido = extrairIr(norm);
+    const irRetencoes = extrairIrLinhas(norm);
+    const descontoCliente = extrairDescontoCliente(norm);
     const somaIr = irRetido ? irRetido.peca + irRetido.servico + irRetido.abast : null;
     const desconto = extrairDesconto(norm, reembolso, somaIr, liquido);
     const valorBruto = reembolso === null ? null : Math.round((reembolso + (desconto ?? 0)) * 100) / 100;
@@ -308,7 +349,9 @@ export const lerNota = async (arquivo) => {
     return {
       status: problemas.length ? 'incompleto' : 'ok', problemas,
       numero, periodo, mesReferencia, competencia: competencia || mesReferencia, dataEmissao, quantidadeTransacoes,
-      valorBruto, valorReembolso, valorLiquido: liquido, valorLiquidoNfse, irRetido,
+      valorBruto, valorReembolso, valorDescontoCliente: descontoCliente.valor,
+      percentualDescontoCliente: descontoCliente.percentual == null ? null : Math.abs(descontoCliente.percentual),
+      valorLiquido: liquido, valorLiquidoNfse, irRetido, irRetencoes,
       cnpjTomador: extractCnpjTomador(textoCompleto),
       tipo: extractTipo(texto, nome),
       secretaria: limparSecretaria(secretaria),
@@ -485,8 +528,16 @@ const dataOficioHojeFortaleza = () => new Intl.DateTimeFormat('pt-BR', {
 }).format(new Date());
 
 export const gerarDetran = async ({ notas }) => {
-  if (notas?.length !== 2 || notas.some((nota) => !nota.numero || !Number.isFinite(nota.valorBruto))) {
-    throw new Error('O modelo exige exatamente duas notas fiscais com número e valor bruto identificados.');
+  if (notas?.length !== 2 || notas.some((nota) => !nota.numero)) {
+    throw new Error('O modelo exige exatamente duas notas fiscais com número identificado.');
+  }
+  const valores = notas.map(calcularValoresDetran);
+  if (valores.some((item) => !item)) {
+    throw new Error('Cada nota precisa trazer o valor bruto, o desconto do cliente e as retenções de IR.');
+  }
+  if (notas.some((nota, i) => nota.valorLiquido != null
+    && paraCentavos(nota.valorLiquido) !== paraCentavos(valores[i].valorLiquido))) {
+    throw new Error('O repasse final calculado não confere com o valor líquido informado em uma das notas fiscais.');
   }
 
   const referencias = notas.map((nota) => extrairReferenciaMensal(nota.competencia || nota.mesReferencia));
@@ -500,58 +551,126 @@ export const gerarDetran = async ({ notas }) => {
   const referencia = referencias[0];
   const titulo = 'OFÍCIO – COMUNICAÇÃO DE EMISSÃO DE NOTAS FISCAIS';
   const { doc, f, logo } = await abrirDoc(titulo);
-  const p = doc.addPage([595.4, 841.8]);
-  desenharPapelTimbradoEusebio(p, logo, f);
-
   const x = 48, largura = 499, alturaPagina = 841.8, entrelinha = 16.5, tamanho = 12;
   const B = (t) => ({ t, f: f.timesB, c: PRETO });
   const R = (t) => ({ t, f: f.times, c: PRETO });
-  const tituloLargura = larg(f.timesB, titulo, 14);
-  p.drawText(seguro(f.timesB, titulo), {
-    x: (595.4 - tituloLargura) / 2, y: alturaPagina - 165, size: 14, font: f.timesB, color: PRETO,
-  });
-
-  let topoAtual = 208;
-  const linhaTexto = (segs, espaco = 7) => {
-    const y = alturaPagina - topoAtual;
-    const fim = paragrafo(p, segs, {
+  const criarPagina = (tituloPagina) => {
+    const page = doc.addPage([595.4, 841.8]);
+    desenharPapelTimbradoEusebio(page, logo, f);
+    const tituloLargura = larg(f.timesB, tituloPagina, 14);
+    page.drawText(seguro(f.timesB, tituloPagina), {
+      x: (595.4 - tituloLargura) / 2, y: alturaPagina - 165, size: 14, font: f.timesB, color: PRETO,
+    });
+    return page;
+  };
+  const linhaTexto = (page, topo, segs, espaco = 7) => {
+    const y = alturaPagina - topo;
+    const fim = paragrafo(page, segs, {
       x, y, largura, entrelinha, size: tamanho, justificar: false,
     });
     const linhas = Math.round((y - fim) / entrelinha) + 1;
-    topoAtual += linhas * entrelinha + espaco;
+    return topo + linhas * entrelinha + espaco;
+  };
+  const escreverNota = (page, topo, nota, valoresNota) => {
+    topo = linhaTexto(page, topo, [B(`NOTA FISCAL Nº ${nota.numero}`)], 3);
+    if (nota.periodo?.length === 2) {
+      topo = linhaTexto(page, topo, [R(`Período: ${nota.periodo[0]} a ${nota.periodo[1]}`)], 3);
+    }
+    topo = linhaTexto(page, topo, [R(`Valor bruto — reembolso de abastecimento: R$ ${formatarReais(valoresNota.valorBruto)}`)], 3);
+    const percentual = nota.percentualDescontoCliente == null ? '' : ` (${formatarReais(nota.percentualDescontoCliente)}%)`;
+    topo = linhaTexto(page, topo, [R(`Desconto da taxa administrativa${percentual}: R$ ${formatarReais(valoresNota.valorDescontoAdministrativo)}`)], 3);
+    const retencoesPositivas = valoresNota.irRetencoes.filter((retencao) => paraCentavos(retencao.valor) > 0);
+    if (retencoesPositivas.length) {
+      topo = linhaTexto(page, topo, [B('Retenções de IR da rede credenciada não optante do Simples Nacional:')], 1);
+      retencoesPositivas.forEach((retencao) => {
+        topo = linhaTexto(page, topo, [R(`${formatarReais(retencao.aliquota)}%: R$ ${formatarReais(retencao.valor)}`)], 1);
+      });
+      topo = linhaTexto(page, topo, [B(`Total retido de IR: R$ ${formatarReais(valoresNota.valorIrRetido)}`)], 3);
+    }
+    return linhaTexto(page, topo, [B(`REPASSE FINAL DESTA NOTA: R$ ${formatarReais(valoresNota.valorLiquido)}`)], 8);
+  };
+  const desenharResumoRepasse = (page, topo, itens) => {
+    const larguraTabela = 499, larguraRotulo = 350, alturaLinha = 24, espaco = 4;
+    itens.forEach(({ rotulo, valor, destaque = false }) => {
+      const y = alturaPagina - topo - alturaLinha;
+      page.drawRectangle({
+        x, y, width: larguraTabela, height: alturaLinha, color: BRANCO,
+        borderColor: destaque ? AZUL : PRETO, borderWidth: destaque ? 1.2 : 0.7,
+      });
+      page.drawLine({
+        start: { x: x + larguraRotulo, y },
+        end: { x: x + larguraRotulo, y: y + alturaLinha },
+        thickness: destaque ? 1.2 : 0.7,
+        color: destaque ? AZUL : PRETO,
+      });
+      const fonteValor = destaque ? f.timesB : f.times;
+      const tamanhoValor = destaque ? 12.5 : 11.5;
+      const rotuloLargura = larg(f.timesB, rotulo, 11.5);
+      const valorTexto = `R$ ${formatarReais(valor)}`;
+      const valorLargura = larg(fonteValor, valorTexto, tamanhoValor);
+      page.drawText(seguro(f.timesB, rotulo), {
+        x: x + (larguraRotulo - rotuloLargura) / 2,
+        y: y + (alturaLinha - 11.5) / 2 + 1,
+        size: 11.5,
+        font: f.timesB,
+        color: PRETO,
+      });
+      page.drawText(seguro(fonteValor, valorTexto), {
+        x: x + larguraRotulo + (larguraTabela - larguraRotulo - valorLargura) / 2,
+        y: y + (alturaLinha - tamanhoValor) / 2 + 1,
+        size: tamanhoValor,
+        font: fonteValor,
+        color: PRETO,
+      });
+      topo += alturaLinha + espaco;
+    });
+    return topo + 10;
   };
 
-  linhaTexto([B(`Ofício Nº ${referencia.mes}/${referencia.ano}.`)], 4);
-  linhaTexto([B(`Fortaleza, ${dataOficioHojeFortaleza()}.`)], 4);
-  linhaTexto([B('DEPARTAMENTO ESTADUAL DE TRÂNSITO – DETRAN/CE.')], 4);
-  linhaTexto([B(`Assunto: Pagamento referente ao MÊS ${referencia.nomeMes.toUpperCase()}/${referencia.ano} – CTRO 163/2026.`)], 15);
-  linhaTexto([R('Prezados(as),')], 14);
-  linhaTexto([R('A empresa 7SERV GESTÃO DE BENEFÍCIOS LTDA, inscrita no CNPJ sob o nº 13.858.769/0001-97, vem, por meio deste, comunicar a emissão das Notas Fiscais referentes aos serviços prestados a este Departamento.')], 12);
-  linhaTexto([R('Para fins de registro e conferência, apresentamos abaixo a identificação e os respectivos valores das notas fiscais emitidas:')], 12);
-  linhaTexto([B('DISCRIMINAÇÃO DAS NOTAS FISCAIS')], 8);
+  const p1 = criarPagina(titulo);
+  let topo1 = 208;
+  topo1 = linhaTexto(p1, topo1, [B(`Ofício Nº ${referencia.mes}/${referencia.ano}.`)], 4);
+  topo1 = linhaTexto(p1, topo1, [B(`Fortaleza, ${dataOficioHojeFortaleza()}.`)], 4);
+  topo1 = linhaTexto(p1, topo1, [B('DEPARTAMENTO ESTADUAL DE TRÂNSITO – DETRAN/CE.')], 4);
+  topo1 = linhaTexto(p1, topo1, [B(`Assunto: Pagamento referente ao MÊS ${referencia.nomeMes.toUpperCase()}/${referencia.ano} – CTRO 163/2026.`)], 12);
+  topo1 = linhaTexto(p1, topo1, [R('Prezados(as),')], 10);
+  topo1 = linhaTexto(p1, topo1, [R('A empresa 7SERV GESTÃO DE BENEFÍCIOS LTDA, inscrita no CNPJ sob o nº 13.858.769/0001-97, comunica a emissão das notas fiscais referentes aos serviços prestados a este Departamento.')], 8);
+  topo1 = linhaTexto(p1, topo1, [R('Abaixo estão discriminados os valores de cada nota fiscal, incluindo os descontos e as retenções aplicáveis.')], 8);
+  escreverNota(p1, topo1, notas[0], valores[0]);
 
-  notas.forEach((nota) => {
-    linhaTexto([B(`- Nota Fiscal nº: ${nota.numero}`)], 4);
-    linhaTexto([B(`Valor bruto: R$ ${formatarReais(nota.valorBruto)}`)], 8);
-  });
-
-  const valorTotal = Math.round(notas.reduce((soma, nota) => soma + Math.round(nota.valorBruto * 100), 0)) / 100;
-  linhaTexto([B(`VALOR BRUTO TOTAL: R$ ${formatarReais(valorTotal)}`)], 9);
-  linhaTexto([R('O valor bruto total corresponde à soma dos valores das duas Notas Fiscais mencionadas acima.')], 12);
-  linhaTexto([R('Sem mais para o momento, colocamo-nos à disposição para quaisquer esclarecimentos que se façam necessários.')], 12);
-  linhaTexto([R('Atenciosamente,')], 15);
+  const p2 = criarPagina(`${titulo} — CONTINUAÇÃO`);
+  let topo2 = 208;
+  topo2 = linhaTexto(p2, topo2, [B(`Ofício Nº ${referencia.mes}/${referencia.ano} — continuação.`)], 4);
+  topo2 = linhaTexto(p2, topo2, [B(`Assunto: Pagamento referente ao MÊS ${referencia.nomeMes.toUpperCase()}/${referencia.ano} – CTRO 163/2026.`)], 10);
+  topo2 = escreverNota(p2, topo2, notas[1], valores[1]);
+  topo2 = linhaTexto(p2, topo2, [B('RESUMO FINAL DAS DUAS NOTAS')], 5);
+  const totalRepasseCentavos = valores.reduce((total, item) => total + paraCentavos(item.valorBruto), 0);
+  const totalTaxaCentavos = valores.reduce((total, item) => total + paraCentavos(item.valorDescontoAdministrativo), 0);
+  const valorParaEmpenhoCentavos = totalRepasseCentavos - totalTaxaCentavos;
+  const totalIrCentavos = valores.reduce((total, item) => total + paraCentavos(item.valorIrRetido), 0);
+  const repasseFinalCentavos = valorParaEmpenhoCentavos - totalIrCentavos;
+  topo2 = desenharResumoRepasse(p2, topo2, [
+    { rotulo: 'VALOR DO REPASSE', valor: totalRepasseCentavos / 100 },
+    { rotulo: 'DEDUÇÃO DA TAXA ADMINISTRATIVA', valor: totalTaxaCentavos / 100 },
+    { rotulo: 'VALOR PARA FINS DE EMPENHO', valor: valorParaEmpenhoCentavos / 100, destaque: true },
+    { rotulo: 'DEDUÇÃO DOS POSTOS (IRRF)', valor: totalIrCentavos / 100 },
+    { rotulo: 'REPASSE FINAL', valor: repasseFinalCentavos / 100 },
+  ]);
+  topo2 = linhaTexto(p2, topo2, [R('Para empenho: valor do repasse menos a taxa administrativa; repasse final: valor para empenho menos IRRF.')], 12);
+  topo2 = linhaTexto(p2, topo2, [R('Sem mais para o momento, colocamo-nos à disposição para quaisquer esclarecimentos que se façam necessários.')], 10);
+  topo2 = linhaTexto(p2, topo2, [R('Atenciosamente,')], 12);
 
   const rubrica = await doc.embedPng(await baixar(rubricaUrl));
   const larguraRubrica = 160.8;
   const alturaRubrica = larguraRubrica * (rubrica.height / rubrica.width);
-  p.drawImage(rubrica, {
-    x: 36.6, y: alturaPagina - topoAtual - alturaRubrica, width: larguraRubrica, height: alturaRubrica,
+  p2.drawImage(rubrica, {
+    x: 36.6, y: alturaPagina - topo2 - alturaRubrica, width: larguraRubrica, height: alturaRubrica,
   });
-  topoAtual += alturaRubrica + 12;
+  topo2 += alturaRubrica + 12;
 
-  linhaTexto([B(SIGNATARIO.nome.toUpperCase())], 3);
-  linhaTexto([B('7SERV GESTÃO DE BENEFÍCIOS LTDA')], 3);
-  linhaTexto([B('CNPJ: 13.858.769/0001-97')], 0);
+  topo2 = linhaTexto(p2, topo2, [B(SIGNATARIO.nome.toUpperCase())], 3);
+  topo2 = linhaTexto(p2, topo2, [B('7SERV GESTÃO DE BENEFÍCIOS LTDA')], 3);
+  linhaTexto(p2, topo2, [B('CNPJ: 13.858.769/0001-97')], 0);
 
   return doc.save();
 };

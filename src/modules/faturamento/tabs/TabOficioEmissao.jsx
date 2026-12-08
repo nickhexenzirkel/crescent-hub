@@ -3,7 +3,7 @@ import { T } from '../../../contexts/theme';
 import { StarDivider } from '../../../shared/components';
 import { StellarHero } from '../StellarHero';
 import {
-  lerNota, gerarEusebio, gerarPiaui, gerarAquiraz, gerarDetran, formatarReais, periodoCurto, dataBr,
+  lerNota, gerarEusebio, gerarPiaui, gerarAquiraz, gerarDetran, calcularValoresDetran, formatarReais, periodoCurto, dataBr,
   TIPOS_PIAUI, tipoPadraoPiaui, faltaNoModelo,
 } from '../oficioEmissao';
 
@@ -35,7 +35,7 @@ const MODELOS = [
   { id: 'eusebio', titulo: 'Modelo Eusébio', sub: 'O ofício de sempre: papel timbrado 7SERV, rúbrica, contrato e objeto do contrato.' },
   { id: 'piaui', titulo: 'Modelo de Parnaíba', sub: 'Requerimento de Pagamento: secretaria, tipo de faturamento, período e vencimento.' },
   { id: 'aquiraz', titulo: 'Modelo Câmara de Aquiraz', sub: 'Relatório de Execução dos Serviços com papel timbrado 7SERV, período, valor das operações e quantidade de transações.' },
-  { id: 'detran', titulo: 'Modelo DETRAN', sub: 'Comunicação para duas notas do mesmo mês; o número e o assunto vêm da competência e a data é a emissão de hoje.' },
+  { id: 'detran', titulo: 'Modelo DETRAN', sub: 'Detalha cada nota e destaca o valor para empenho, as deduções e o repasse final.' },
 ];
 
 const I = (p) => (
@@ -136,6 +136,21 @@ export const TabOficioEmissao = () => {
   const prontas = modelo === 'detran'
     ? rows.length === 2 && notasProntas.length === 2 ? rows : []
     : notasProntas;
+  const calculosDetranProntos = modelo === 'detran' && prontas.length === 2
+    ? prontas.map(calcularValoresDetran) : [];
+  const totalRepasseDetran = calculosDetranProntos.length === 2
+    ? calculosDetranProntos.reduce((soma, valores) => soma + Math.round(valores.valorBruto * 100), 0) / 100
+    : null;
+  const totalTaxaDetran = calculosDetranProntos.length === 2
+    ? calculosDetranProntos.reduce((soma, valores) => soma + Math.round(valores.valorDescontoAdministrativo * 100), 0) / 100
+    : null;
+  const totalIrDetran = calculosDetranProntos.length === 2
+    ? calculosDetranProntos.reduce((soma, valores) => soma + Math.round(valores.valorIrRetido * 100), 0) / 100
+    : null;
+  const valorParaEmpenhoDetran = totalRepasseDetran == null || totalTaxaDetran == null
+    ? null : totalRepasseDetran - totalTaxaDetran;
+  const totalRepasseFinalDetran = valorParaEmpenhoDetran == null || totalIrDetran == null
+    ? null : valorParaEmpenhoDetran - totalIrDetran;
   const textoOk = modelo !== 'eusebio' || (contrato.trim() && objeto.trim());
   const podeGerar = !busy && prontas.length > 0 && textoOk;
 
@@ -187,8 +202,14 @@ export const TabOficioEmissao = () => {
         const bytes = await gerarDetran({
           notas: prontas.map((r) => ({
             numero: r.numero,
-            valorBruto: valorBrutoNota(r),
             competencia: r.competencia || r.mesReferencia,
+            periodo: r.periodo,
+            valorReembolso: r.valorReembolso,
+            valorDescontoCliente: r.valorDescontoCliente,
+            percentualDescontoCliente: r.percentualDescontoCliente,
+            valorLiquido: r.valorLiquido,
+            irRetido: r.irRetido,
+            irRetencoes: r.irRetencoes,
           })),
         });
         patch(prontas[0].id, {
@@ -348,18 +369,18 @@ export const TabOficioEmissao = () => {
           </div>
           <div style={{ fontSize: 12.5, color: T.textT, marginTop: 5 }}>
             {modelo === 'detran'
-              ? 'Envie exatamente duas NFS-e do mesmo mês de referência. O ofício recebe o mês/ano das notas e a data de hoje.'
+              ? 'Envie exatamente duas NFS-e do mesmo mês de referência. O resumo final separa taxa administrativa, valor para empenho, IRRF dos postos e repasse final.'
               : 'Pode ser uma nota ou a remessa inteira. Da nota saem o número da NFS-e, o período faturado e o valor (bruto no Eusébio; no Piauí, o bruto e o VALOR LÍQUIDO A RECEBER DO CLIENTE).'}
           </div>
         </div>
 
         {rows.length > 0 && (
           <div style={{ marginTop: 16, border: `1px solid ${T.border}`, borderRadius: 14, background: T.surface, overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: modelo === 'piaui' ? 960 : modelo === 'aquiraz' ? 850 : 640 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: modelo === 'detran' ? 980 : modelo === 'piaui' ? 960 : modelo === 'aquiraz' ? 850 : 640 }}>
               <thead>
                 <tr style={{ textAlign: 'left' }}>
                   {(modelo === 'detran'
-                    ? ['Nota', 'Valor bruto', 'Situação', '']
+                    ? ['Nota', 'Período', 'Valor bruto', 'Desconto adm.', 'IR retido', 'Repasse final', 'Situação', '']
                     : modelo === 'aquiraz'
                     ? ['Nota', 'Período', 'Valor das operações', 'Emissão', 'Transações', 'Situação', '']
                     : ['Nota', modelo === 'piaui' ? 'Período' : 'Mês', 'Valor bruto',
@@ -371,12 +392,23 @@ export const TabOficioEmissao = () => {
               <tbody>
                 {rows.map((r) => {
                   const lida = r.estado === 'ok' || r.estado === 'incompleto';
+                  const calculoDetran = modelo === 'detran' ? calcularValoresDetran(r) : null;
                   return (
                     <tr key={r.id}>
                       <td style={cell} title={r.nome}><b>{r.numero || '—'}</b>
                         <div style={{ fontSize: 11, color: T.textT, maxWidth: 150, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.nome}</div></td>
+                      {modelo === 'detran' && <td style={{ ...cell, whiteSpace: 'nowrap' }}>{lida ? periodoCurto(r.periodo) || r.mesReferencia || '—' : '—'}</td>}
                       {modelo !== 'detran' && <td style={{ ...cell, fontSize: 12.5 }}>{lida ? (modelo === 'piaui' || modelo === 'aquiraz' ? periodoCurto(r.periodo) : r.mesReferencia) || '—' : '—'}</td>}
-                      <td style={{ ...cell, fontSize: 12.5, whiteSpace: 'nowrap' }}>{(() => { const v = valorBrutoNota(r); return lida && v != null ? `R$ ${formatarReais(v)}` : '—'; })()}</td>
+                      {modelo === 'detran' ? (
+                        <>
+                          <td style={{ ...cell, fontSize: 12.5, whiteSpace: 'nowrap' }}>{calculoDetran ? `R$ ${formatarReais(calculoDetran.valorBruto)}` : '—'}</td>
+                          <td style={{ ...cell, fontSize: 12.5, whiteSpace: 'nowrap' }}>{calculoDetran ? `R$ ${formatarReais(calculoDetran.valorDescontoAdministrativo)}` : '—'}</td>
+                          <td style={{ ...cell, fontSize: 12.5, whiteSpace: 'nowrap' }}>{calculoDetran ? `R$ ${formatarReais(calculoDetran.valorIrRetido)}` : '—'}</td>
+                          <td style={{ ...cell, fontSize: 12.5, whiteSpace: 'nowrap', fontWeight: 700 }}>{calculoDetran ? `R$ ${formatarReais(calculoDetran.valorLiquido)}` : '—'}</td>
+                        </>
+                      ) : (
+                        <td style={{ ...cell, fontSize: 12.5, whiteSpace: 'nowrap' }}>{(() => { const v = valorBrutoNota(r); return lida && v != null ? `R$ ${formatarReais(v)}` : '—'; })()}</td>
+                      )}
                       {modelo === 'aquiraz' && (
                         <>
                           <td style={{ ...cell, minWidth: 140 }}>
@@ -424,6 +456,26 @@ export const TabOficioEmissao = () => {
           </div>
         )}
 
+        {modelo === 'detran' && rows.length === 2 && (
+          <div style={{ marginTop: 12, padding: '14px 16px', borderRadius: 12, border: `1px solid ${T.gold}55`, background: T.goldGl }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 12 }}>
+              {[
+                ['VALOR DO REPASSE', totalRepasseDetran],
+                ['DEDUÇÃO DA TAXA ADMINISTRATIVA', totalTaxaDetran],
+                ['VALOR PARA FINS DE EMPENHO', valorParaEmpenhoDetran, true],
+                ['DEDUÇÃO DOS POSTOS (IRRF)', totalIrDetran],
+                ['REPASSE FINAL', totalRepasseFinalDetran],
+              ].map(([label, valor, destaque]) => (
+                <div key={label}>
+                  <div style={{ fontSize: 11, color: T.textT, fontWeight: 700 }}>{label}</div>
+                  <div style={{ color: destaque ? T.gold : T.text, fontSize: destaque ? 18 : 15, fontWeight: destaque ? 800 : 600 }}>{valor == null ? '—' : `R$ ${formatarReais(valor)}`}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{ fontSize: 12, color: T.textT, marginTop: 8 }}>O valor para empenho fica em destaque; o repasse final desconta também o IRRF dos postos.</div>
+          </div>
+        )}
+
         {rows.length > 0 && (
           <div style={{ marginTop: 10, fontSize: 12.5, color: T.textT, display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
             <span>{resumo.ok} nota(s) lida(s) com sucesso{resumo.ruins ? ` · ${resumo.ruins} com problema` : ''}</span>
@@ -465,7 +517,7 @@ export const TabOficioEmissao = () => {
           </div>
         ) : (
           <div style={{ fontSize: 13, color: T.textT, lineHeight: 1.55 }}>
-            O destinatário é fixo: DETRAN - DEPARTAMENTO ESTADUAL DE TRÂNSITO DO CEARÁ. O valor bruto é lido do campo “REEMBOLSO DE SERVIÇOS DE ABAST”, sem descontar o desconto do cliente. O modelo usa o papel timbrado e a rúbrica de Cleanderson do modelo Eusébio.
+            O destinatário é fixo: DETRAN - DEPARTAMENTO ESTADUAL DE TRÂNSITO DO CEARÁ. Para cada nota, o cálculo usa o reembolso como bruto e considera o desconto da taxa administrativa e as retenções de IR não zeradas. No resumo, o valor para fins de empenho (bruto após a taxa administrativa e antes do IRRF) fica em destaque; abaixo aparecem a dedução dos postos e o repasse final. Se o repasse calculado divergir do valor líquido informado na nota, confira os valores antes de gerar.
           </div>
         )}
 
