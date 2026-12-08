@@ -964,8 +964,8 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
                       transform:selecionado
                         ? `translate(calc(-50% + ${deslocamento}),-50%) rotateY(0deg) scale(1)`
                         : posicao < 0
-                          ? `translate(calc(-100% - min(35vw, 175px) - 20px + ${deslocamento}),-50%) rotateY(12deg) scale(.94)`
-                          : `translate(calc(min(35vw, 175px) + 20px + ${deslocamento}),-50%) rotateY(-12deg) scale(.94)`,
+                          ? `translate(calc(-100% - min(35vw, 175px) + 45px + ${deslocamento}),-50%) rotateY(12deg) scale(.94)`
+                          : `translate(calc(min(35vw, 175px) - 45px + ${deslocamento}),-50%) rotateY(-12deg) scale(.94)`,
                       transformOrigin:'center center', transformStyle:'preserve-3d',
                       backfaceVisibility:'hidden',
                       transition:carrosselArraste ? 'none' : 'transform 520ms cubic-bezier(.22,.75,.25,1), box-shadow 300ms ease, border-color 300ms ease, opacity 300ms ease',
