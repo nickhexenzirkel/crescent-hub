@@ -5,7 +5,7 @@ metadata:
   type: project
 ---
 
-A tela pós-login (`src/shared/ModuleSelector.jsx`) no celular segue o mockup mobile: cabeçalho com marca, notificações e perfil; saudação personalizada com mascote; painel translúcido de módulos; resumos de tarefas e caixa de entrada; agenda com compromissos; e barra inferior fixa com Seu Portal, FIT, Perfil, Notificações e Configurações.
+A tela pós-login (`src/shared/ModuleSelector.jsx`) no celular segue o mockup mobile: cabeçalho com marca, notificações e perfil; saudação personalizada com mascote; painel translúcido de módulos; resumos de tarefas e caixa de entrada; agenda com compromissos; e barra inferior fixa com Início (volta à seleção de módulos), Seu Portal, FIT, Perfil, Notificações e Config.
 
 No cabeçalho mobile, a marca usa o componente compartilhado `UnikoBrandArt` e o mascote oficial `UNIKO_LOGO.png`. Na tela inicial, o Assistente Uniko global ocupa o espaço da antiga ilustração do hero, fica preso à âncora do destaque e usa tamanho expandido proporcional à tela; nas demais telas, mantém tamanho e posição pessoais. O carrossel mantém o círculo selecionado e os dois vizinhos alinhados simetricamente nas laterais, com espaço entre os círculos para que nomes e ícones não fiquem sobrepostos. Em telas estreitas, os cards de tarefas e caixa ficam empilhados; a Caixa de entrada ocupa a tela toda, mantém busca e status à vista, e recolhe categorias/período num botão "Filtros" com opções horizontais roláveis.
 
