@@ -472,10 +472,10 @@ const positionAssistant = (inHome, inPortal, icon, margin) => {
     const anchor = document.querySelector('[data-uniko-assistant-home-anchor]');
     if (anchor) {
       const rect = anchor.getBoundingClientRect();
-      return clampPixels({
-        x: rect.left + rect.width / 2 - icon / 2,
-        y: rect.top + rect.height / 2 - icon / 2,
-      }, icon, margin);
+      return {
+        x: rect.left + window.scrollX + rect.width / 2 - icon / 2,
+        y: rect.top + window.scrollY + rect.height / 2 - icon / 2,
+      };
     }
   }
   const dock = loadDock();
@@ -625,7 +625,8 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inH
     ? Math.round(Math.min(MOBILE_ICON_MAX, Math.max(MOBILE_ICON_MIN,
         MOBILE_ICON_BASE * Math.min(1.25, Math.max(0.85, skinIcon / 84)) * effectiveScale)))
     : Math.round(skinIcon * effectiveScale);
-  const homeAnchor = inHome && isMobile;
+  const temToque = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+  const homeAnchor = inHome && (isMobile || temToque);
   // No hero mobile, expande para preencher o espaço reservado à ilustração.
   const iconExpandidoInicial = Math.min(250, Math.max(100,
     Math.round(window.innerWidth * 0.2)));
@@ -1581,7 +1582,7 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inH
     .map(tag => ({ tag, ...anonIdentity(tag) }));
 
   return createPortal(
-    <div className="uniko-assistant" style={{ position: 'fixed', left: pos.x, top: pos.y, width: ICON, height: ICON, zIndex: 9990, pointerEvents: 'none', transition: dragging || homeAnchor ? 'none' : 'left .28s cubic-bezier(.22,1,.36,1), top .28s cubic-bezier(.22,1,.36,1)' }}>
+    <div className="uniko-assistant" style={{ position: homeAnchor ? 'absolute' : 'fixed', left: pos.x, top: pos.y, width: ICON, height: ICON, zIndex: 9990, pointerEvents: 'none', transition: dragging || homeAnchor ? 'none' : 'left .28s cubic-bezier(.22,1,.36,1), top .28s cubic-bezier(.22,1,.36,1)' }}>
       <style>{`
         @keyframes uaFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
         @keyframes uaBlinkTop{0%,90%{opacity:1}90.6%,99%{opacity:0}99.4%,100%{opacity:1}}
@@ -1622,7 +1623,7 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inH
       <div style={{ animation: dragging ? 'none' : (captureAlert || numeroAlert) && !open ? 'uaHeartbeat .85s ease-in-out infinite' : 'uaFloat 5s ease-in-out infinite', pointerEvents: 'auto' }}>
         <button
           onMouseDown={(e) => { if (homeAnchor) return; e.preventDefault(); startDrag(e.clientX, e.clientY); }}
-          onTouchStart={(e) => { if (!homeAnchor && e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY); }}
+          onTouchStart={(e) => { if (!inHome && !homeAnchor && e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY); }}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
           title={homeAnchor ? 'Toque para falar com o UNIKO' : 'Arraste pra mover · Toque pra falar com o UNIKO'}
