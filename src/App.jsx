@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { T, FONTS, onThemeChange } from './contexts/theme';
 import { SERVER_URL, supabase as _supabase, loadUserPhoto, fetchPhotoByName, USER } from './contexts/user';
 import { criarUsuarioVisitante, isVisitante } from './shared/visitante';
+import { UNIKO_FIT_ATIVO } from './shared/featureFlags';
 import { useVisitanteConfig, moduloLiberadoVisitante, abasVisitante } from './shared/visitanteConfig';
 import { carregarNomesExibicao, nomeChamado } from './shared/nomeExibicao';
 import { useCaixaEntrada } from './shared/menuWidgets';
@@ -481,6 +482,7 @@ export default function CrescentHub() {
   }, [authUser]); // eslint-disable-line
 
   const handleModuleSelect = (id, initialTab) => {
+    if (id === 'uniko-fit' && !UNIKO_FIT_ATIVO) return;
     // Conexão Setorial é liberada pra todo mundo — não entra na lista abaixo.
     // Moderador tem o mesmo acesso de admin ao ponto e ao dashboard (esse último
     // com abas restritas — ver filtragem de TABS dentro do DashboardRH).
@@ -908,7 +910,7 @@ export default function CrescentHub() {
 
   // ── Convites de jogo (Uniko Paint / Stop) — popup + som + desktop ──
   useEffect(() => {
-    if (!authUser?.name) return;
+    if (!UNIKO_FIT_ATIVO || !authUser?.name) return;
     const off = subscribeGameInvites(authUser.name, (inv) => {
       const channels = getNotificationChannels(authUser, 'convites_jogos');
       if (channels.screen) setGameInvite(inv);
@@ -956,7 +958,7 @@ export default function CrescentHub() {
     const t = setTimeout(() => setChatToast(null), 7000);
     return () => clearTimeout(t);
   }, [chatToast]);
-  const abrirChatDoToast = () => { setChatToast(null); navPush('uniko-fit'); };
+  const abrirChatDoToast = () => { setChatToast(null); if (UNIKO_FIT_ATIVO) navPush('uniko-fit'); };
 
   // ── Verificador de horário: dispara lembretes agendados ──
   useEffect(() => {
@@ -1081,7 +1083,7 @@ export default function CrescentHub() {
           {screen==='uniko-security' && (authUser?.role==='admin'||cargoModules.has('uniko-security')) && <UnikoSecurity onBack={handleGoBack}/>}
           {visited7Beneficios && <Beneficios7 onBack={handleGoBack} active={screen==='7-beneficios'}/>}
           {screen==='mercado-estelar' && <MercadoEstelar onBack={handleGoBack} authUser={authUser} userPhoto={userPhoto} initialTab={portalInitialTab} onlyTabs={isVisitante(authUser) ? abasVisitante(visitanteCfg,'mercado-estelar') : undefined} acoesPermitidas={isVisitante(authUser) ? visitanteCfg.acoesMercado : undefined}/>}
-          {screen==='uniko-fit' && <UnikoFit onBack={handleGoBack} authUser={authUser} userPhoto={userPhoto} onlyTabs={isVisitante(authUser) ? abasVisitante(visitanteCfg,'uniko-fit') : undefined}/>}
+          {screen==='uniko-fit' && UNIKO_FIT_ATIVO && <UnikoFit onBack={handleGoBack} authUser={authUser} userPhoto={userPhoto} onlyTabs={isVisitante(authUser) ? abasVisitante(visitanteCfg,'uniko-fit') : undefined}/>}
           {screen==='uniko-call' && (authUser?.role==='admin'||cargoModules.has('uniko-call')) && <UnikoCall onBack={handleGoBack}/>}
           {screen==='prestacao-contas' && (authUser?.role==='admin'||cargoModules.has('prestacao-contas')) && <PrestacaoContas onBack={handleGoBack} authUser={authUser}/>}
           {screen==='email' && authUser && !isVisitante(authUser) && <Email onBack={handleGoBack} authUser={authUser}/>}
@@ -1146,7 +1148,7 @@ export default function CrescentHub() {
         )}
 
         {/* ── Mensagem nova do Bate-Papo (Uniko FIT) — card no canto superior direito ── */}
-        {authUser && chatToast && (
+        {UNIKO_FIT_ATIVO && authUser && chatToast && (
           <div onClick={abrirChatDoToast} role="button"
             style={{position:'fixed',top:20,right:20,zIndex:9998,width:320,maxWidth:'92vw',background:'#fff',borderRadius:16,cursor:'pointer',
               boxShadow:'0 16px 50px rgba(0,0,0,0.35)',border:'1px solid rgba(255,107,53,0.25)',overflow:'hidden',animation:'inviteIn .3s ease',fontFamily:'var(--font-body)'}}>

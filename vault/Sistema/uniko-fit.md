@@ -9,6 +9,8 @@ metadata:
 
 **Liberado pra todo mundo** (`adminOnly:false`): ficou admin-only por um tempo curto enquanto estava em construção (flag `strictAdmin` no `ModuleSelector.jsx` + gates em `handleModuleSelect`/render em `App.jsx`) — removido a pedido do usuário assim que o módulo ficou pronto. Se precisar restringir de novo no futuro, o padrão `strictAdmin` (diferente do `adminOnly` normal, que libera moderador também) ainda existe copiável do Dashboard RH/Ponto.
 
+**Desativação temporária (dez/2026):** `UNIKO_FIT_ATIVO` em `src/shared/featureFlags.js` está `false` a pedido do usuário. Isso remove o card e a aba móvel, bloqueia a rota e pausa os avisos do chat para todos, inclusive administradores. Para reativar, mudar a flag para `true`; dados e tabelas permanecem intactos.
+
 **Header e barra inferior são `position:fixed` de propósito** (fix pedido explicitamente): não usar `flexShrink:0` dentro do fluxo normal pra essas barras — no celular, se o conteúdo rolar ou a pessoa der pinch-zoom, elementos só "sticky por flex" podem ser arrastados pra fora da tela. Solução: cabeçalho fixo no topo (`position:fixed, top:0, left:50%, transform:translateX(-50%), maxWidth:480`) e barra de baixo fixa embaixo (mesmo padrão), ambos ancorados na tela de verdade independente de scroll/zoom do conteúdo. A área de conteúdo fica `position:absolute` com `top:94px` (altura do cabeçalho) e `bottom:'calc(60px + env(safe-area-inset-bottom))'` (altura da barra + notch do iPhone), com seu próprio scroll interno.
 
 **3 abas no topo, CENTRALIZADAS** (`justifyContent:'center'`):

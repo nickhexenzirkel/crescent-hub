@@ -9,6 +9,7 @@ import { usePaineisOcultos } from './paineisConfig';
 import { setPendingJoin } from './gameInvites';
 import { setPendingListInvite } from './listShares';
 import { nomeChamado, useNomesExibicao } from './nomeExibicao';
+import { UNIKO_FIT_ATIVO } from './featureFlags';
 
 /* ══════════════════════════════════════════════════════════════════════════
    LAYOUT NOVO DO MENU DE MÓDULOS — módulos à esquerda, widgets à direita
@@ -1572,6 +1573,7 @@ export const PainelInicialMobile = ({ authUser, onSelect, tarefasPermitidas, age
     {label:'Config.', onClick:onAbrirConfiguracoes,
       icon:<><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33H15a1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51h-.09a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l-.06-.06a1.65 1.65 0 00.33-1.82v-.09a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1v-.09a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h.09a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51h.09a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.09a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></>},
   ];
+  const navAtiva = nav.filter(item => UNIKO_FIT_ATIVO || item.label !== 'FIT');
 
   return (
     <>
@@ -1731,10 +1733,10 @@ export const PainelInicialMobile = ({ authUser, onSelect, tarefasPermitidas, age
         )}
       </section>
       <nav aria-label="Navegação principal" style={{position:'fixed', zIndex:30, left:8, right:8,
-        bottom:'calc(12px + env(safe-area-inset-bottom))', display:'grid', gridTemplateColumns:'repeat(6,minmax(0,1fr))',
+        bottom:'calc(12px + env(safe-area-inset-bottom))', display:'grid', gridTemplateColumns:`repeat(${navAtiva.length},minmax(0,1fr))`,
         padding:'7px 3px', borderRadius:28, ...glass,
         boxShadow:'0 10px 32px rgba(53,115,158,.18), inset 0 1px 4px rgba(255,255,255,.98)'}}>
-        {nav.map((item, index) => (
+        {navAtiva.map((item, index) => (
           <button key={item.label} onClick={item.onClick} aria-current={index === 0 ? 'page' : undefined}
             style={{position:'relative', minWidth:0, minHeight:58, padding:'0 1px', display:'flex', flexDirection:'column',
               alignItems:'center', justifyContent:'center', gap:3, border:0, borderRadius:18,

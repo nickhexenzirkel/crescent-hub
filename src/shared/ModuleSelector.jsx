@@ -17,6 +17,7 @@ import { nomeChamado, useNomesExibicao } from './nomeExibicao';
 import { aplicarVisibilidade, useVisibilidade } from './visibilidade';
 import { isVisitante } from './visitante';
 import { useVisitanteConfig, moduloLiberadoVisitante, abasVisitante } from './visitanteConfig';
+import { UNIKO_FIT_ATIVO } from './featureFlags';
 
 /* Ordem pessoal dos módulos na tela — por usuário (mesmo padrão de outras
    preferências client-only do app: chave por CPF, senão nome, senão 'anon'). */
@@ -623,6 +624,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
   // Esconder/renomear módulos (por pessoa ou pra todos) vem do Supabase — ver visibilidade.js.
   const filteredMods = aplicarVisibilidade('modulo', [...allMods, ...atalhoMods]
     .filter(m => {
+      if (m.id === 'uniko-fit' && !UNIKO_FIT_ATIVO) return false;
       if (m.id === 'email') return !visitante;
       if (m.id === 'colaborador') return !visitante || moduloLiberadoVisitante(visitanteCfg, m.id);
       // Visitante: Dashboard RH → Configurar Visitante decide módulo por módulo
