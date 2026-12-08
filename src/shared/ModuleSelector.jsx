@@ -666,6 +666,25 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
     if (mods.length < 2) return;
     setCarrosselIndice(atual => (atual + passos + mods.length * Math.abs(passos)) % mods.length);
   };
+  const distanciaCentroCarrossel = () => {
+    const larguraLateral = Math.min(window.innerWidth * 0.46, 220);
+    return (larguraLateral / 2 + Math.min(window.innerWidth * 0.35, 175) - 45) * 0.94;
+  };
+  const atualizarArrasteCarrossel = (dx, gesto) => {
+    const distanciaCentro = distanciaCentroCarrossel();
+    let restante = dx - gesto.deslocamentoAplicado;
+    while (restante <= -distanciaCentro) {
+      moverCarrossel(1);
+      gesto.deslocamentoAplicado -= distanciaCentro;
+      restante += distanciaCentro;
+    }
+    while (restante >= distanciaCentro) {
+      moverCarrossel(-1);
+      gesto.deslocamentoAplicado += distanciaCentro;
+      restante -= distanciaCentro;
+    }
+    return restante;
+  };
   const opcoesCarrossel = [-1, 0, 1]
     .map(posicao => ({
       posicao,
@@ -675,7 +694,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
       && opcoes.findIndex(item => item.indice === opcao.indice) === i);
   const iniciarGestoCarrossel = (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    gestoCarrossel.current = { x: e.clientX, y: e.clientY, horizontal: false };
+    gestoCarrossel.current = { x: e.clientX, y: e.clientY, horizontal: false, deslocamentoAplicado: 0 };
     setCarrosselArraste(0);
   };
   const acompanharGestoCarrossel = (e) => {
@@ -692,7 +711,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
       gesto.horizontal = true;
       e.currentTarget.setPointerCapture(e.pointerId);
     }
-    setCarrosselArraste(Math.max(-260, Math.min(260, dx)));
+    setCarrosselArraste(atualizarArrasteCarrossel(dx, gesto));
   };
   const finalizarGestoCarrossel = (e) => {
     const inicio = gestoCarrossel.current;
@@ -701,12 +720,15 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
     if (!inicio?.horizontal) return;
     const dx = e.clientX - inicio.x;
     const dy = e.clientY - inicio.y;
-    if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.1) return;
-    const largura = e.currentTarget.getBoundingClientRect().width;
-    const passos = Math.max(1, Math.round(Math.abs(dx) / Math.max(90, largura * 0.28)));
-    moverCarrossel(dx < 0 ? passos : -passos);
+    const restante = atualizarArrasteCarrossel(dx, inicio);
     ignorarCliqueCarrossel.current = true;
     window.setTimeout(() => { ignorarCliqueCarrossel.current = false; }, 0);
+    if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.1) return;
+    const maisUmModulo = Math.abs(dx) < distanciaCentroCarrossel()
+      ? true
+      : Math.abs(restante) >= distanciaCentroCarrossel() * 0.5;
+    if (!maisUmModulo) return;
+    moverCarrossel(restante < 0 ? 1 : -1);
   };
 
   const reorderCard = (list, fromId, toId) => {
@@ -968,7 +990,9 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
                           : `translate(calc(min(35vw, 175px) - 45px + ${deslocamento}),-50%) rotateY(-12deg) scale(.94)`,
                       transformOrigin:'center center', transformStyle:'preserve-3d',
                       backfaceVisibility:'hidden',
-                      transition:carrosselArraste ? 'none' : 'transform 520ms cubic-bezier(.22,.75,.25,1), box-shadow 300ms ease, border-color 300ms ease, opacity 300ms ease',
+                      transition:carrosselArraste
+                        ? 'width 180ms ease-out, height 180ms ease-out, gap 180ms ease-out, padding 180ms ease-out, box-shadow 180ms ease-out, opacity 180ms ease-out'
+                        : 'transform 520ms cubic-bezier(.22,.75,.25,1), width 220ms ease-out, height 220ms ease-out, gap 220ms ease-out, padding 220ms ease-out, box-shadow 300ms ease, border-color 300ms ease, opacity 300ms ease',
                       cursor:'pointer', fontFamily:'var(--font-body)', color:T.text,
                       WebkitTapHighlightColor:'transparent'}}>
                     <span aria-hidden="true" style={{position:'absolute', inset:6, borderRadius:'50%',
