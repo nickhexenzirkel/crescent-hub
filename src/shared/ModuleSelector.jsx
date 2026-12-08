@@ -647,22 +647,33 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
       && opcoes.findIndex(item => item.indice === opcao.indice) === i);
   const iniciarGestoCarrossel = (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    gestoCarrossel.current = { x: e.clientX, y: e.clientY };
+    gestoCarrossel.current = { x: e.clientX, y: e.clientY, horizontal: false };
     setCarrosselArraste(0);
-    e.currentTarget.setPointerCapture(e.pointerId);
   };
   const acompanharGestoCarrossel = (e) => {
-    if (!gestoCarrossel.current) return;
-    setCarrosselArraste(Math.max(-180, Math.min(180, e.clientX - gestoCarrossel.current.x)));
+    const gesto = gestoCarrossel.current;
+    if (!gesto) return;
+    const dx = e.clientX - gesto.x;
+    const dy = e.clientY - gesto.y;
+    if (!gesto.horizontal) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      if (Math.abs(dx) <= Math.abs(dy) * 1.15) {
+        if (Math.abs(dy) > 10) gestoCarrossel.current = null;
+        return;
+      }
+      gesto.horizontal = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    setCarrosselArraste(Math.max(-260, Math.min(260, dx)));
   };
   const finalizarGestoCarrossel = (e) => {
     const inicio = gestoCarrossel.current;
     gestoCarrossel.current = null;
     setCarrosselArraste(0);
-    if (!inicio) return;
+    if (!inicio?.horizontal) return;
     const dx = e.clientX - inicio.x;
     const dy = e.clientY - inicio.y;
-    if (Math.abs(dx) < 22 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
+    if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
     const largura = e.currentTarget.getBoundingClientRect().width;
     const passos = Math.max(1, Math.round(Math.abs(dx) / Math.max(90, largura * 0.28)));
     moverCarrossel(dx < 0 ? passos : -passos);
@@ -688,7 +699,9 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
         fontFamily:'var(--font-body)', position:'relative', zIndex:0}}>
 
         <style>{`.mob-card { -webkit-tap-highlight-color: transparent; }
-          @keyframes msShootStar{0%,33%{opacity:0;transform:translate(0,0)}38%{opacity:1;transform:translate(8px,8px)}65%{opacity:.45;transform:translate(90px,90px)}72%,100%{opacity:0;transform:translate(115px,115px)}}`}</style>
+          @keyframes msShootStar{0%,33%{opacity:0;transform:translate(0,0)}38%{opacity:1;transform:translate(8px,8px)}65%{opacity:.45;transform:translate(90px,90px)}72%,100%{opacity:0;transform:translate(115px,115px)}}
+          @keyframes msModulePulse{0%{transform:scale(.88);opacity:.72}100%{transform:scale(1.28);opacity:0}}
+          @media(prefers-reduced-motion:reduce){.mob-module-pulse{animation:none!important}}`}</style>
         <div style={{position:'absolute',inset:0,zIndex:-1,overflow:'hidden',pointerEvents:'none'}}>
           {SHOOT_POS.map((s,i)=>(
             <div key={i} className="estrela-cadente" style={{position:'absolute',left:s.x,top:s.y,animation:`msShootStar 6s ${s.delay} linear infinite`}}>
@@ -882,6 +895,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
                 if (!m) return null;
                 const selecionado = posicao === 0;
                 const { color: mColor, bg: mBg } = getModuleColor(m);
+                const deslocamento = `${carrosselArraste}px`;
                 const vidro = T.dark
                   ? selecionado
                     ? 'linear-gradient(145deg, rgba(61,79,99,.88), rgba(37,53,72,.80) 58%, rgba(52,70,89,.86))'
@@ -920,13 +934,13 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
                       overflow:'hidden',
                       zIndex:selecionado ? 3 : 1,
                       transform:selecionado
-                        ? 'translate(-50%,-50%) rotateY(0deg) scale(1)'
+                        ? `translate(calc(-50% + ${deslocamento}),-50%) rotateY(0deg) scale(1)`
                         : posicao < 0
-                          ? 'translate(calc(-100% - min(35vw, 175px) - 20px),-50%) rotateY(12deg) scale(.94)'
-                          : 'translate(calc(min(35vw, 175px) + 20px),-50%) rotateY(-12deg) scale(.94)',
+                          ? `translate(calc(-100% - min(35vw, 175px) - 20px + ${deslocamento}),-50%) rotateY(12deg) scale(.94)`
+                          : `translate(calc(min(35vw, 175px) + 20px + ${deslocamento}),-50%) rotateY(-12deg) scale(.94)`,
                       transformOrigin:'center center', transformStyle:'preserve-3d',
                       backfaceVisibility:'hidden',
-                      transition:'transform 520ms cubic-bezier(.22,.75,.25,1), box-shadow 300ms ease, border-color 300ms ease, opacity 300ms ease',
+                      transition:carrosselArraste ? 'none' : 'transform 520ms cubic-bezier(.22,.75,.25,1), box-shadow 300ms ease, border-color 300ms ease, opacity 300ms ease',
                       cursor:'pointer', fontFamily:'var(--font-body)', color:T.text,
                       WebkitTapHighlightColor:'transparent'}}>
                     <span aria-hidden="true" style={{position:'absolute', inset:6, borderRadius:'50%',
@@ -937,6 +951,10 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
                       border:`1px solid ${mColor}30`, display:'flex', alignItems:'center',
                       justifyContent:'center', color:mColor, flexShrink:0,
                       boxShadow:'inset 0 1px 3px rgba(255,255,255,.72), 0 5px 12px rgba(74,135,171,.08)'}}>
+                      {selecionado && <span className="mob-module-pulse" aria-hidden="true"
+                        style={{position:'absolute', inset:-7, borderRadius:'50%',
+                          border:`1px solid ${T.blue || T.gold || mColor}`,
+                          animation:'msModulePulse 1.9s ease-out infinite', pointerEvents:'none'}}/>}
                       {React.cloneElement(m.icon, {width:selecionado ? 40 : 27, height:selecionado ? 40 : 27})}
                     </span>
                     <span style={{position:'relative', zIndex:1, width:selecionado ? '78%' : '76%', maxWidth:'100%',

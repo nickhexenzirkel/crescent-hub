@@ -472,10 +472,10 @@ const positionAssistant = (inHome, inPortal, icon, margin) => {
     const anchor = document.querySelector('[data-uniko-assistant-home-anchor]');
     if (anchor) {
       const rect = anchor.getBoundingClientRect();
-      return clampPixels({
+      return {
         x: rect.left + rect.width / 2 - icon / 2,
         y: rect.top + rect.height / 2 - icon / 2,
-      }, icon, margin);
+      };
     }
   }
   const dock = loadDock();
@@ -1471,6 +1471,17 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inH
     const frame = window.requestAnimationFrame(() => setPos(positionAssistant(inHome, inPortal, ICON, MARGIN)));
     return () => window.cancelAnimationFrame(frame);
   }, [inHome, inPortal, ICON, MARGIN]);
+  // Na tela inicial, acompanha a âncora do hero durante a rolagem em vez de
+  // deixar o assistente parado sobre o conteúdo seguinte.
+  useEffect(() => {
+    const onScroll = () => {
+      if (!inHomeRef.current) return;
+      const next = positionAssistant(true, inPortalRef.current, iconRef.current, marginRef.current);
+      setPos(current => current.x === next.x && current.y === next.y ? current : next);
+    };
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => window.removeEventListener('scroll', onScroll, true);
+  }, []);
   // Mantém o robô no canto/altura relativa escolhida quando a janela muda de tamanho (resize
   // OU zoom do navegador) — recalcula do dock salvo em vez de só limitar a posição antiga
   // (isso é o que fazia o robô "flutuar" no meio da tela ao encolher a janela pela metade).
