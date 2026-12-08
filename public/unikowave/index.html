@@ -3639,8 +3639,22 @@ const WG_MINION_AIR_DOWN = new Image(); WG_MINION_AIR_DOWN.src = 'images/minion_
 const WG_LASER_ITEM = new Image(); WG_LASER_ITEM.src = 'images/wg_laser_item.png';
 const WG_LASER_FRAMES = ['images/wg_laser_frame1.png','images/wg_laser_frame2.png','images/wg_laser_frame3.png'].map(src=>{ const img=new Image(); img.src=src; return img; });
 const WG_SPIKE_IMG = new Image(); WG_SPIKE_IMG.src = 'images/wg_spikes.png';
-const WG_SUPERNOVA_BEAST_IMG = new Image(); WG_SUPERNOVA_BEAST_IMG.src = 'images/supernova_beast_form.png';
-const WG_SUPERNOVA_ATTACK_IMG = new Image(); WG_SUPERNOVA_ATTACK_IMG.src = 'images/supernova_beast_attack.png';
+const WG_SUPERNOVA_BEAST_FRAME_WIDTH = 640;
+const WG_SUPERNOVA_BEAST_FRAME_HEIGHT = 360;
+const WG_SUPERNOVA_BEAST_FRAME_COLUMNS = 5;
+const WG_SUPERNOVA_BEAST_FRAME_COUNT = 55;
+const WG_SUPERNOVA_BEAST_FPS = 24;
+function wgSupernovaBeastFrameAt(elapsed){
+  return Math.floor(Math.max(0,elapsed)*WG_SUPERNOVA_BEAST_FPS)%WG_SUPERNOVA_BEAST_FRAME_COUNT;
+}
+function wgDrawSupernovaBeastFrame(ctx,image,frameIndex,dx,dy,dw,dh){
+  const sx=(frameIndex%WG_SUPERNOVA_BEAST_FRAME_COLUMNS)*WG_SUPERNOVA_BEAST_FRAME_WIDTH;
+  const sy=Math.floor(frameIndex/WG_SUPERNOVA_BEAST_FRAME_COLUMNS)*WG_SUPERNOVA_BEAST_FRAME_HEIGHT;
+  ctx.drawImage(image,sx,sy,WG_SUPERNOVA_BEAST_FRAME_WIDTH,WG_SUPERNOVA_BEAST_FRAME_HEIGHT,dx,dy,dw,dh);
+}
+const WG_SUPERNOVA_BEAST_IMG = new Image();
+WG_SUPERNOVA_BEAST_IMG.src = 'images/supernova_beast_atlas.webp';
+const WG_SUPERNOVA_ATTACK_IMG = WG_SUPERNOVA_BEAST_IMG;
 // Boss (fixo) — normal e derrotado. A arte nova do boss ainda não tem versão
 // "derrotado": usa a mesma imagem (a animação de derrota tomba e derruba ela).
 const WG_BOSS_IMG = new Image();      WG_BOSS_IMG.src      = 'images/minion_boss.png';
@@ -10513,6 +10527,19 @@ function wgRedTinted(img){
   x.fillStyle='rgba(255,40,40,0.72)'; x.fillRect(0,0,c.width,c.height);
   _wgTint.set(img,c); return c;
 }
+const _wgSupernovaBeastTintedFrames=new Map();
+function wgSupernovaBeastTintedFrame(img,frameIndex){
+  if(!img||!img.complete||!img.naturalWidth) return null;
+  if(_wgSupernovaBeastTintedFrames.has(frameIndex)) return _wgSupernovaBeastTintedFrames.get(frameIndex);
+  const c=document.createElement('canvas');
+  c.width=WG_SUPERNOVA_BEAST_FRAME_WIDTH; c.height=WG_SUPERNOVA_BEAST_FRAME_HEIGHT;
+  const x=c.getContext('2d');
+  wgDrawSupernovaBeastFrame(x,img,frameIndex,0,0,c.width,c.height);
+  x.globalCompositeOperation='source-atop'; x.fillStyle='rgba(255,40,40,0.72)'; x.fillRect(0,0,c.width,c.height);
+  if(_wgSupernovaBeastTintedFrames.size>=2) _wgSupernovaBeastTintedFrames.delete(_wgSupernovaBeastTintedFrames.keys().next().value);
+  _wgSupernovaBeastTintedFrames.set(frameIndex,c);
+  return c;
+}
 
 // ─── SFX sintetizados (não dependem do buffer da música, que é null no modo vídeo) ───
 let _wgAC=null;
@@ -12082,21 +12109,29 @@ function drawWargame(t){
     ? Math.max(0,Math.min(1,(st-WG.abilityStartedAt)/WG_SUPERNOVA_TRANSFORM_DURATION))
     : 0;
   const transformProgress=transformRaw*transformRaw*(3-2*transformRaw);
+  const beastFrame=wgSupernovaBeastFrameAt(st-WG.abilityStartedAt);
   const chDraw = chH * wgCharScale() * (supernovaBeastActive?WG_SUPERNOVA_BEAST_SCALE:1);   // altura VISUAL (por personagem); pés continuam ancorados em `feet`
   // Aura da habilidade especial: atrás do sprite, "vindo de dentro" dela.
   if(wgAbilityActive()) wgDrawAbilityAura(drawX, feet-chDraw*0.5, chDraw, st);
   wgDrawLaserAttack(drawX,feet,chDraw,glow);
-  const drawCharacterSprite=(image,height,alpha,footY)=>{
+  const drawCharacterSprite=(image,height,alpha,footY,sourceFrame=null)=>{
     if(alpha<=0) return;
-    const ratio=image.naturalHeight?image.naturalWidth/image.naturalHeight:0.7, width=height*ratio;
+    const sourceWidth=sourceFrame===null?image.naturalWidth:WG_SUPERNOVA_BEAST_FRAME_WIDTH;
+    const sourceHeight=sourceFrame===null?image.naturalHeight:WG_SUPERNOVA_BEAST_FRAME_HEIGHT;
+    const ratio=sourceHeight?sourceWidth/sourceHeight:0.7, width=height*ratio;
     ctx.save(); ctx.globalAlpha=alpha; ctx.translate(drawX,footY); if(mzRot) ctx.rotate(mzRot);
     if(WG.waving&&glow){ ctx.shadowColor='#ffd34d'; ctx.shadowBlur=32; }
     else if(glow){ ctx.shadowColor='rgba(255,200,100,.45)'; ctx.shadowBlur=14; }
     if(image.complete&&image.naturalWidth){
-      ctx.drawImage(image,-width*0.5,-height,width,height); ctx.shadowBlur=0;
+      if(sourceFrame===null) ctx.drawImage(image,-width*0.5,-height,width,height);
+      else wgDrawSupernovaBeastFrame(ctx,image,sourceFrame,-width*0.5,-height,width,height);
+      ctx.shadowBlur=0;
       if(WG.hurtT>0){
-        const tinted=wgRedTinted(image);
-        if(tinted){ ctx.globalAlpha*=Math.min(1,WG.hurtT/0.55); ctx.drawImage(tinted,-width*0.5,-height,width,height); }
+        const tinted=sourceFrame===null?wgRedTinted(image):wgSupernovaBeastTintedFrame(image,sourceFrame);
+        if(tinted){
+          ctx.globalAlpha*=Math.min(1,WG.hurtT/0.55);
+          ctx.drawImage(tinted,-width*0.5,-height,width,height);
+        }
       }
     } else {
       ctx.fillStyle=WG.hurtT>0?'#ff5050':'rgba(255,180,80,.9)';
@@ -12108,8 +12143,8 @@ function drawWargame(t){
     const attackImage=WG.supernovaAttackT>0&&WG_SUPERNOVA_ATTACK_IMG.complete&&WG_SUPERNOVA_ATTACK_IMG.naturalWidth
       ?WG_SUPERNOVA_ATTACK_IMG:WG_SUPERNOVA_BEAST_IMG;
     if(transformProgress<1) drawCharacterSprite(spr,chDraw,1-transformProgress,feet);
-    const beastHeight=chDraw*(.66+.34*transformProgress)*(attackImage===WG_SUPERNOVA_ATTACK_IMG?1.1:1);
-    drawCharacterSprite(attackImage,beastHeight,transformProgress<1?transformProgress:1,feet);
+    const beastHeight=chDraw*(.66+.34*transformProgress)*(WG.supernovaAttackT>0?1.1:1);
+    drawCharacterSprite(attackImage,beastHeight,transformProgress<1?transformProgress:1,feet,beastFrame);
   } else {
     drawCharacterSprite(spr,chDraw,1,feet);
   }

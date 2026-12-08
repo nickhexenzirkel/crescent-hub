@@ -17,6 +17,18 @@ const teleportStart = source.indexOf('function wgSupernovaTeleportPosition(');
 const teleportEnd = source.indexOf('\nfunction updateMisses', teleportStart);
 assert.ok(teleportStart >= 0 && teleportEnd > teleportStart, 'Não foi possível localizar wgSupernovaTeleportPosition().');
 const teleportPosition = source.slice(teleportStart, teleportEnd);
+const spriteFrameStart = source.indexOf('const WG_SUPERNOVA_BEAST_FRAME_WIDTH =');
+const spriteFrameEnd = source.indexOf('\nconst WG_SUPERNOVA_BEAST_IMG', spriteFrameStart);
+assert.ok(spriteFrameStart >= 0 && spriteFrameEnd > spriteFrameStart, 'Não foi possível localizar o atlas da Supernova.');
+const spriteFrameCode = source.slice(spriteFrameStart, spriteFrameEnd);
+const spriteFrameHarness = new Function(`${spriteFrameCode}
+  return {
+    frameAt: wgSupernovaBeastFrameAt,
+    drawFrame: wgDrawSupernovaBeastFrame,
+    frameCount: WG_SUPERNOVA_BEAST_FRAME_COUNT,
+    fps: WG_SUPERNOVA_BEAST_FPS,
+  };
+`)();
 
 function createHarness(isSupernova) {
   let time = 10.4;
@@ -178,7 +190,46 @@ test('a Supernova retorna à posição inicial após o teleporte e o golpe', () 
   assert.deepEqual(position(0.46,100,200,300,400),{x:100,feet:200});
 });
 
-test('as duas artes de forma animal e golpe estão presentes no jogo', () => {
-  assert.ok(existsSync(fileURLToPath(new URL('../public/unikowave/images/supernova_beast_form.png', import.meta.url))));
+test('os quadros do lobo avançam a 24 fps e repetem sem depender de WebP animado', () => {
+  assert.equal(spriteFrameHarness.frameAt(0), 0);
+  assert.equal(spriteFrameHarness.frameAt(0.04), 0);
+  assert.equal(spriteFrameHarness.frameAt(0.05), 1);
+  assert.equal(spriteFrameHarness.frameAt(spriteFrameHarness.frameCount / spriteFrameHarness.fps), 0);
+  assert.equal(spriteFrameHarness.frameAt(-1), 0);
+
+  const calls = [];
+  spriteFrameHarness.drawFrame({ drawImage: (...args) => calls.push(args) }, 'atlas', 54, -50, -80, 100, 80);
+  assert.deepEqual(calls, [['atlas', 2560, 3600, 640, 360, -50, -80, 100, 80]]);
+});
+
+test('a forma feral usa atlas transparente com duração de 2,29s nas transformações e nos golpes', () => {
+  const atlasPath = fileURLToPath(new URL('../public/unikowave/images/supernova_beast_atlas.webp', import.meta.url));
+  const atlas = readFileSync(atlasPath);
+  assert.equal(atlas.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(atlas.toString('ascii', 8, 12), 'WEBP');
+
+  const chunks = [];
+  for (let offset = 12; offset + 8 <= atlas.length;) {
+    const type = atlas.toString('ascii', offset, offset + 4);
+    const size = atlas.readUInt32LE(offset + 4);
+    const data = atlas.subarray(offset + 8, offset + 8 + size);
+    chunks.push({ type, data });
+    offset += 8 + size + (size & 1);
+  }
+
+  const extension = chunks.find(({ type }) => type === 'VP8X');
+  const width = extension?.data.readUIntLE(4, 3) + 1;
+  const height = extension?.data.readUIntLE(7, 3) + 1;
+  const durationMs = spriteFrameHarness.frameCount / spriteFrameHarness.fps * 1000;
+
+  assert.ok(extension && (extension.data[0] & 0x10) === 0x10, 'O atlas WebP deve conter canal alpha.');
+  assert.equal(extension.data[0] & 0x02, 0, 'O atlas deve ser estático para o canvas controlar os quadros.');
+  assert.equal(chunks.some(({ type }) => type === 'ANMF'), false);
+  assert.deepEqual([width, height], [3200, 3960]);
+  assert.equal(spriteFrameHarness.frameCount, 55);
+  assert.ok(durationMs >= 2250 && durationMs <= 2350, 'A duração deve corresponder ao vídeo acelerado em 3x.');
+  assert.ok(source.includes('const WG_SUPERNOVA_ATTACK_IMG = WG_SUPERNOVA_BEAST_IMG;'));
+  assert.ok(source.includes("WG_SUPERNOVA_BEAST_IMG.src = 'images/supernova_beast_atlas.webp';"));
+  assert.ok(source.includes('drawCharacterSprite(attackImage,beastHeight,transformProgress<1?transformProgress:1,feet,beastFrame);'));
   assert.ok(existsSync(fileURLToPath(new URL('../public/unikowave/images/supernova_beast_attack.png', import.meta.url))));
 });
