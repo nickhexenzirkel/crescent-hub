@@ -258,6 +258,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
   const [carrosselIndice, setCarrosselIndice] = useState(0);
   const [carrosselArraste, setCarrosselArraste] = useState(0);
   const gestoCarrossel = useRef(null);
+  const carrosselRef = useRef(null);
   const ignorarCliqueCarrossel = useRef(false);
   const [showSettings, setShowSettings] = useState(false);
   const [menuMobile, setMenuMobile] = useState(false);   // menu do ⚙ no celular
@@ -406,6 +407,33 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
     return () => { window.removeEventListener('resize', medir); window.removeEventListener('orientationchange', medir); };
   }, []);
   const emLista = isMobile || alturaCurta;
+  useEffect(() => {
+    const carrossel = carrosselRef.current;
+    if (!emLista || !carrossel) return;
+    let inicioToque = null;
+    const iniciarToque = (event) => {
+      const toque = event.touches[0];
+      if (toque) inicioToque = { x: toque.clientX, y: toque.clientY };
+    };
+    const moverToque = (event) => {
+      const toque = event.touches[0];
+      if (!inicioToque || !toque) return;
+      const dx = Math.abs(toque.clientX - inicioToque.x);
+      const dy = Math.abs(toque.clientY - inicioToque.y);
+      if (dx >= 4 && dx > dy * 0.75) event.preventDefault();
+    };
+    const finalizarToque = () => { inicioToque = null; };
+    carrossel.addEventListener('touchstart', iniciarToque, { passive: true });
+    carrossel.addEventListener('touchmove', moverToque, { passive: false });
+    carrossel.addEventListener('touchend', finalizarToque, { passive: true });
+    carrossel.addEventListener('touchcancel', finalizarToque, { passive: true });
+    return () => {
+      carrossel.removeEventListener('touchstart', iniciarToque);
+      carrossel.removeEventListener('touchmove', moverToque);
+      carrossel.removeEventListener('touchend', finalizarToque);
+      carrossel.removeEventListener('touchcancel', finalizarToque);
+    };
+  }, [emLista]);
   const isAdmin  = authUser?.role === 'admin';
   const isModerador = authUser?.role === 'moderador';
   // Cards com adminOnly (Dashboard RH, Ponto Eletrônico, Uniko Safer) liberam
@@ -656,8 +684,8 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
     const dx = e.clientX - gesto.x;
     const dy = e.clientY - gesto.y;
     if (!gesto.horizontal) {
-      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
-      if (Math.abs(dx) <= Math.abs(dy) * 1.15) {
+      if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
+      if (Math.abs(dx) < Math.abs(dy) * 0.9) {
         if (Math.abs(dy) > 10) gestoCarrossel.current = null;
         return;
       }
@@ -673,7 +701,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
     if (!inicio?.horizontal) return;
     const dx = e.clientX - inicio.x;
     const dy = e.clientY - inicio.y;
-    if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
+    if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.1) return;
     const largura = e.currentTarget.getBoundingClientRect().width;
     const passos = Math.max(1, Math.round(Math.abs(dx) / Math.max(90, largura * 0.28)));
     moverCarrossel(dx < 0 ? passos : -passos);
@@ -882,7 +910,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
 
         {/* Carrossel horizontal em profundidade; os modos de organização continuam em lista. */}
         {!reorderMode && !atalhoMode ? (
-          <div style={{padding:'8px 12px 24px', touchAction:'pan-y', userSelect:'none',
+          <div ref={carrosselRef} style={{padding:'8px 12px 24px', touchAction:'auto', userSelect:'none',
             perspective:'850px', transform:`rotateY(${carrosselArraste * 0.08}deg)`,
             transition:carrosselArraste ? 'none' : 'transform 140ms ease-out'}}
             onPointerDown={iniciarGestoCarrossel}

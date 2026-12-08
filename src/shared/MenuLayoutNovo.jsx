@@ -1559,8 +1559,10 @@ export const PainelInicialMobile = ({ authUser, onSelect, tarefasPermitidas, age
     window.dispatchEvent(new CustomEvent('uniko-mobile-caixa-contagem', { detail:caixa.naoLidos }));
   }, [caixa.naoLidos]);
   const nav = [
-    {label:'Início', onClick:()=>window.scrollTo({top:0, behavior:'smooth'}),
+    {label:'Seu Portal', onClick:()=>onSelect('colaborador'),
       icon:<><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></>},
+    {label:'FIT', onClick:()=>onSelect('uniko-fit'),
+      icon:<><rect x="2" y="8" width="4" height="8" rx="1.3"/><rect x="18" y="8" width="4" height="8" rx="1.3"/><line x1="6" y1="12" x2="18" y2="12"/></>},
     {label:'Perfil', onClick:onAbrirPerfil,
       icon:<><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></>},
     {label:'Notificações', onClick:()=>setCaixaAberta(true),
@@ -1727,7 +1729,7 @@ export const PainelInicialMobile = ({ authUser, onSelect, tarefasPermitidas, age
         )}
       </section>
       <nav aria-label="Navegação principal" style={{position:'fixed', zIndex:30, left:18, right:18,
-        bottom:'calc(12px + env(safe-area-inset-bottom))', display:'grid', gridTemplateColumns:'repeat(4,1fr)',
+        bottom:'calc(12px + env(safe-area-inset-bottom))', display:'grid', gridTemplateColumns:'repeat(5,minmax(0,1fr))',
         padding:'8px 6px', borderRadius:28, ...glass,
         boxShadow:'0 10px 32px rgba(53,115,158,.18), inset 0 1px 4px rgba(255,255,255,.98)'}}>
         {nav.map((item, index) => (
