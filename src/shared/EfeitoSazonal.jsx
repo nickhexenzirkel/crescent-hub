@@ -575,32 +575,15 @@ const TrenoComTrilha = ({ largura = 260, dur = 92, delay = -12 }) => (
   </div>
 );
 
-const RAPOSA_FRAMES = [
-  '/raposa-natal-5.png',
-  '/raposa-natal-4.png',
-  '/raposa-natal-3.png',
-  '/raposa-natal-2.png',
-  '/raposa-natal-1.png',
-];
-
 const RaposaAndando = () => {
-  const [frame, setFrame] = useState(0);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setFrame(current => (current + 1) % RAPOSA_FRAMES.length), 170);
-    return () => window.clearInterval(timer);
-  }, []);
-
   return (
     <div style={{ position: 'absolute', bottom: 0, left: 0, width: 'clamp(110px, 10vw, 165px)',
       animation: 'sazRaposaCruza 48s linear infinite', willChange: 'transform' }}>
-      <div style={{ position: 'relative', width: '100%', aspectRatio: '2 / 1' }}>
-        {RAPOSA_FRAMES.map((src, index) => (
-          <img key={src} src={src} alt="" draggable="false" style={{
-            position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain',
-            opacity: frame === index ? 1 : 0, filter: 'drop-shadow(0 2px 3px rgba(44,81,130,.35))',
-          }}/>
-        ))}
+      <div style={{ position: 'relative', width: '100%', aspectRatio: '320 / 168' }}>
+        <img src="/raposa-natal-animada.webp" alt="" draggable="false" style={{
+          position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain',
+          filter: 'drop-shadow(0 2px 3px rgba(44,81,130,.35))',
+        }}/>
       </div>
     </div>
   );
