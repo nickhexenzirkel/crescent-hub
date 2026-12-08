@@ -11,8 +11,8 @@ import { supabase, getAuthUser } from '../contexts/user';
 const CACHE_KEY = 'uniko_visibilidade_v1';
 const EVENTO = 'uniko-visibilidade:changed';
 
-/* Nunca escondem (evita o admin se trancar pra fora do próprio sistema). */
-export const PROTEGIDOS = new Set(['modulo:colaborador', 'modulo:dashboard', 'aba:inicio', 'rh_aba:pedidos_ajuste', 'rh_aba:modulos_abas', 'rh_aba:permissoes']);
+/* Nunca escondem: protegem o acesso essencial e os módulos compartilhados. */
+export const PROTEGIDOS = new Set(['modulo:colaborador', 'modulo:dashboard', 'modulo:amigo-secreto', 'aba:inicio', 'rh_aba:pedidos_ajuste', 'rh_aba:modulos_abas', 'rh_aba:permissoes']);
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 

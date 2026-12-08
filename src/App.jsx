@@ -500,10 +500,9 @@ export default function CrescentHub() {
     // config do Dashboard RH → Configurar Visitante.
     if (isVisitante(authUser) && !moduloLiberadoVisitante(visitanteCfg, id)) return;
     // Modo restrito (cargo com restrict_only): quem tem cargo assim só vê os
-    // módulos marcados nele — inclusive os que normalmente são abertos por
-    // padrão pra todo mundo (Portal do Colaborador, Prisma Store, etc.).
+    // módulos marcados nele — exceto o Amigo Secreto, que é compartilhado.
     // Nunca vale pra admin/moderador, que continuam vendo tudo sempre.
-    if (cargoRestricted && !podeAdminOnly && !cargoModules.has(id) && !['colaborador', 'email'].includes(id)) return;
+    if (cargoRestricted && !podeAdminOnly && !cargoModules.has(id) && !['colaborador', 'email', 'amigo-secreto'].includes(id)) return;
     setPortalInitialTab(initialTab || null);
     navPush(id);
   };

@@ -7,7 +7,7 @@ metadata:
 
 # Amigo Secreto
 
-Módulo temporário no seletor de módulos. Colaboradores podem consultar e pesquisar a lista; somente administrador vê o controle de importação XLSX. A etiqueta “Temporário” é visual e não remove o módulo ou os dados automaticamente.
+Módulo temporário no seletor de módulos. Colaboradores autenticados podem consultar e pesquisar a lista, inclusive os de cargos em modo restrito; somente administrador vê o controle de importação XLSX. O módulo não pode ser ocultado por regras de visibilidade. A etiqueta “Temporário” é visual e não remove o módulo ou os dados automaticamente.
 
 ## Planilha
 
