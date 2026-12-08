@@ -472,10 +472,10 @@ const positionAssistant = (inHome, inPortal, icon, margin) => {
     const anchor = document.querySelector('[data-uniko-assistant-home-anchor]');
     if (anchor) {
       const rect = anchor.getBoundingClientRect();
-      return {
+      return clampPixels({
         x: rect.left + rect.width / 2 - icon / 2,
         y: rect.top + rect.height / 2 - icon / 2,
-      };
+      }, icon, margin);
     }
   }
   const dock = loadDock();
@@ -625,10 +625,11 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inH
     ? Math.round(Math.min(MOBILE_ICON_MAX, Math.max(MOBILE_ICON_MIN,
         MOBILE_ICON_BASE * Math.min(1.25, Math.max(0.85, skinIcon / 84)) * effectiveScale)))
     : Math.round(skinIcon * effectiveScale);
-  // No hero, expande para preencher o espaço reservado à antiga ilustração.
+  const homeAnchor = inHome && isMobile;
+  // No hero mobile, expande para preencher o espaço reservado à ilustração.
   const iconExpandidoInicial = Math.min(250, Math.max(100,
-    Math.round(window.innerWidth * (isMobile ? 0.2 : 0.18))));
-  const ICON = inHome ? iconExpandidoInicial : iconPadrao;
+    Math.round(window.innerWidth * 0.2)));
+  const ICON = homeAnchor ? iconExpandidoInicial : iconPadrao;
   // A margem das bordas acompanha o tamanho que o robô REALMENTE ficou.
   const MARGIN = Math.max(8, Math.round((skin.edgeMargin ?? 12) * (ICON / skinIcon)));
 
@@ -708,7 +709,7 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inH
   const dragRef = useRef(null);   // { sx, sy, ox, oy, moved } enquanto arrasta
   const openRef = useRef(open);   openRef.current = open;
   const inPortalRef = useRef(inPortal); inPortalRef.current = inPortal;
-  const inHomeRef = useRef(inHome);
+  const inHomeRef = useRef(homeAnchor);
   const captureRef = useRef(captureAlert); captureRef.current = captureAlert;
   const numeroCaptureRef = useRef(numeroAlert); numeroCaptureRef.current = numeroAlert;
   const bubbleRef = useRef(bubble); bubbleRef.current = bubble;
@@ -1465,23 +1466,13 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inH
     };
   }, []);
   // Na tela inicial, ancora no espaço da ilustração do hero; nas demais telas,
-  // preserva o dock escolhido pela pessoa (com o desvio da sidebar do Portal).
+  // preserva o dock escolhido pela pessoa. No desktop, também mantém o dock e
+  // permite arrastar o assistente normalmente.
   useLayoutEffect(() => {
-    inHomeRef.current = inHome;
-    const frame = window.requestAnimationFrame(() => setPos(positionAssistant(inHome, inPortal, ICON, MARGIN)));
+    inHomeRef.current = homeAnchor;
+    const frame = window.requestAnimationFrame(() => setPos(positionAssistant(homeAnchor, inPortal, ICON, MARGIN)));
     return () => window.cancelAnimationFrame(frame);
-  }, [inHome, inPortal, ICON, MARGIN]);
-  // Na tela inicial, acompanha a âncora do hero durante a rolagem em vez de
-  // deixar o assistente parado sobre o conteúdo seguinte.
-  useEffect(() => {
-    const onScroll = () => {
-      if (!inHomeRef.current) return;
-      const next = positionAssistant(true, inPortalRef.current, iconRef.current, marginRef.current);
-      setPos(current => current.x === next.x && current.y === next.y ? current : next);
-    };
-    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
-    return () => window.removeEventListener('scroll', onScroll, true);
-  }, []);
+  }, [homeAnchor, inPortal, ICON, MARGIN]);
   // Mantém o robô no canto/altura relativa escolhida quando a janela muda de tamanho (resize
   // OU zoom do navegador) — recalcula do dock salvo em vez de só limitar a posição antiga
   // (isso é o que fazia o robô "flutuar" no meio da tela ao encolher a janela pela metade).
@@ -1590,7 +1581,7 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inH
     .map(tag => ({ tag, ...anonIdentity(tag) }));
 
   return createPortal(
-    <div className="uniko-assistant" style={{ position: 'fixed', left: pos.x, top: pos.y, width: ICON, height: ICON, zIndex: 9990, pointerEvents: 'none', transition: dragging || inHome ? 'none' : 'left .28s cubic-bezier(.22,1,.36,1), top .28s cubic-bezier(.22,1,.36,1)' }}>
+    <div className="uniko-assistant" style={{ position: 'fixed', left: pos.x, top: pos.y, width: ICON, height: ICON, zIndex: 9990, pointerEvents: 'none', transition: dragging || homeAnchor ? 'none' : 'left .28s cubic-bezier(.22,1,.36,1), top .28s cubic-bezier(.22,1,.36,1)' }}>
       <style>{`
         @keyframes uaFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
         @keyframes uaBlinkTop{0%,90%{opacity:1}90.6%,99%{opacity:0}99.4%,100%{opacity:1}}
@@ -1630,13 +1621,13 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inH
       {/* ── Robô: flutua, fica EXPANDIDO com balão, ARRASTÁVEL (clique abre, arraste move) ── */}
       <div style={{ animation: dragging ? 'none' : (captureAlert || numeroAlert) && !open ? 'uaHeartbeat .85s ease-in-out infinite' : 'uaFloat 5s ease-in-out infinite', pointerEvents: 'auto' }}>
         <button
-          onMouseDown={(e) => { if (inHome) return; e.preventDefault(); startDrag(e.clientX, e.clientY); }}
-          onTouchStart={(e) => { if (!inHome && e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY); }}
+          onMouseDown={(e) => { if (homeAnchor) return; e.preventDefault(); startDrag(e.clientX, e.clientY); }}
+          onTouchStart={(e) => { if (!homeAnchor && e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY); }}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
-          title={inHome ? 'Toque para falar com o UNIKO' : 'Arraste pra mover · Toque pra falar com o UNIKO'}
+          title={homeAnchor ? 'Toque para falar com o UNIKO' : 'Arraste pra mover · Toque pra falar com o UNIKO'}
           style={{
-            border: 'none', background: 'transparent', cursor: inHome ? 'pointer' : dragging ? 'grabbing' : 'grab', padding: 0, display: 'block',
+            border: 'none', background: 'transparent', cursor: homeAnchor ? 'pointer' : dragging ? 'grabbing' : 'grab', padding: 0, display: 'block',
             touchAction: 'none', WebkitUserSelect: 'none', userSelect: 'none',
             transform: `scale(${dragging ? 1 : (bubble && !open) ? 1.18 : hovered ? 1.12 : 1})`, transformOrigin: 'bottom left',
             transition: 'transform .35s cubic-bezier(.34,1.56,.64,1), filter .35s ease',
