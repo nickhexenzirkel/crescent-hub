@@ -42,6 +42,7 @@ import { useGamePlaytime } from '../../../hooks/useGamePlaytime';
 import { ConvidarButton } from '../../../shared/FriendsInvite';
 import { readPendingJoin, clearPendingJoin, GAME_JOIN_EVENT } from '../../../shared/gameInvites';
 import { recordUnikoGamesWin } from '../../../shared/prismaMissions';
+import { isPaintDrawingId, loadPaintDrawing } from '../../../shared/unikoPaintDrawings';
 import GameAdminBanner from './GameAdminBanner';
 
 const ROUND_MS  = 80_000;   // tempo pra desenhar
@@ -641,6 +642,7 @@ const THEMES = [
 ];
 const GERAL = { id: 'geral', nome: 'Geral', emoji: '🎲', words: [...new Set(THEMES.flatMap(t => t.words))] };
 const ALL_THEMES = [GERAL, ...THEMES];
+export const UNIKO_PAINT_THEMES = ALL_THEMES;
 const themeById = (id) => ALL_THEMES.find(t => t.id === id) || GERAL;
 /* Cada tema tem sua cor de tinta — o lobby fica colorido e dá pra reconhecer a
    sala pela cor antes de ler o nome. Escolhidas à mão (e não por hash do id):
@@ -2166,7 +2168,7 @@ const Lobby = ({ name, photo, porSala, onEnter, onAbrirPicker, zoomOut }) => {
     if (error) { console.error('[uniko-paint] lobby:', error); return; }
     // A antiga "Sala Geral" fixa (id='global') foi removida: some da lista e, se
     // estiver vazia, é apagada do banco (não recriamos mais — o app pede pra criar sala).
-    const semGlobal = (data || []).filter(r => r.id !== GLOBAL_ROOM);
+    const semGlobal = (data || []).filter(r => r.id !== GLOBAL_ROOM && !isPaintDrawingId(r.id));
     setRooms(semGlobal);
     setCarregou(true);
     if ((data || []).some(r => r.id === GLOBAL_ROOM) && !(porSala[GLOBAL_ROOM]?.length)) {
@@ -2510,6 +2512,13 @@ const Lobby = ({ name, photo, porSala, onEnter, onAbrirPicker, zoomOut }) => {
    ═══════════════════════════════════════════════════════════════════════════ */
 const Sala = ({ roomId, name, photo, players, onLeave, onAbrirPicker, zoomOut }) => {
   const [state, setState] = useState(null);
+  const [botImage, setBotImage] = useState(null);
+  const botImageRef = useRef(null);
+  const atualizarImagemBot = (next) => {
+    const image = typeof next === 'function' ? next(botImageRef.current) : next;
+    botImageRef.current = image;
+    setBotImage(image);
+  };
   const bots = useMemo(() => {
     if (['drawing', 'reveal'].includes(state?.phase)) return state?.bots || [];
     return state?.botsEnabled ? criarBotsDaSala(players, state?.botsCount ?? 2) : [];
@@ -2627,7 +2636,7 @@ const Sala = ({ roomId, name, photo, players, onLeave, onAbrirPicker, zoomOut })
     for (const a of acts.current) drawAct(cx, a);
     blit();
   };
-  const clearAll = () => { acts.current = []; replay(); };
+  const clearAll = () => { acts.current = []; atualizarImagemBot(null); replay(); };
   // Traço em andamento: aplica só o segmento novo no base (incremental).
   const applySeg = (seg) => {
     const cx = ctxBase();
@@ -3107,17 +3116,45 @@ const Sala = ({ roomId, name, photo, players, onLeave, onAbrirPicker, zoomOut })
     const desenhistaBot = playersRef.current.find(p => p.isBot && p.name === state.drawer);
     if (!desenhistaBot) return;
     if (desenhoBotRef.current.key !== chaveRodada) desenhoBotRef.current = { key: chaveRodada, enviados: 0 };
-    const acoes = desenhoDoBot(dec(state.wordEnc), state.themeId);
-    const inicio = desenhoBotRef.current.enviados;
-    const timers = acoes.slice(inicio).map((act, i) => setTimeout(() => {
-      const atual = stateRef.current;
-      if (!hostRef.current || atual?.phase !== 'drawing' || atual.round !== state.round
-        || atual.drawer !== state.drawer || atual.winMatchId !== state.winMatchId) return;
-      commit(act);
-      chanRef.current?.send({ type: 'broadcast', event: 'act', payload: { from: name, act } });
-      desenhoBotRef.current.enviados = inicio + i + 1;
-    }, 350 + i * 520));
-    return () => timers.forEach(clearTimeout);
+    let cancelado = false;
+    let timers = [];
+    const iniciarDesenho = async () => {
+      let acoes;
+      try {
+        const desenhoSalvo = await loadPaintDrawing(dec(state.wordEnc));
+        if (cancelado) return;
+        if (desenhoSalvo?.kind === 'bot-image' && desenhoSalvo.imageUrl) {
+          atualizarImagemBot(desenhoSalvo);
+          chanRef.current?.send({ type: 'broadcast', event: 'bot-image', payload: desenhoSalvo });
+          desenhoBotRef.current.enviados = 1;
+          return;
+        }
+        if (desenhoSalvo?.actions?.length) acoes = desenhoSalvo.actions;
+      } catch (error) {
+        console.error('[uniko-paint] carregar desenho registrado do bot:', error);
+      }
+      if (cancelado) return;
+      if (!acoes) {
+        const semImagem = { kind: 'missing', word: dec(state.wordEnc) };
+        atualizarImagemBot(semImagem);
+        chanRef.current?.send({ type: 'broadcast', event: 'bot-image', payload: semImagem });
+        return;
+      }
+      const inicio = desenhoBotRef.current.enviados;
+      timers = acoes.slice(inicio).map((act, i) => setTimeout(() => {
+        const atual = stateRef.current;
+        if (!hostRef.current || atual?.phase !== 'drawing' || atual.round !== state.round
+          || atual.drawer !== state.drawer || atual.winMatchId !== state.winMatchId) return;
+        commit(act);
+        chanRef.current?.send({ type: 'broadcast', event: 'act', payload: { from: name, act } });
+        desenhoBotRef.current.enviados = inicio + i + 1;
+      }, 350 + i * 520));
+    };
+    iniciarDesenho();
+    return () => {
+      cancelado = true;
+      timers.forEach(clearTimeout);
+    };
   // `commit` usa refs do canvas; depender da função recriada reinicia a animação de cada traço.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isHost, state?.phase, state?.round, state?.drawer, state?.winMatchId, state?.wordEnc,
@@ -3315,16 +3352,18 @@ const Sala = ({ roomId, name, photo, players, onLeave, onAbrirPicker, zoomOut })
       commit(payload.act);
     });
     ch.on('broadcast', { event: 'clear' }, () => clearAll());
+    ch.on('broadcast', { event: 'bot-image' }, ({ payload }) => atualizarImagemBot(payload || null));
     ch.on('broadcast', { event: 'undo' }, () => { acts.current.pop(); replay(); });
     ch.on('broadcast', { event: 'sync-req' }, () => {
       const current = stateRef.current;
       const botDrawing = hostRef.current && current?.bots?.some(p => p.name === current.drawer);
-      if (!isDrawerRef.current && !botDrawing) return;        // o host também mantém o desenho automático dos bots
-      ch.send({ type: 'broadcast', event: 'sync-all', payload: { acts: acts.current } });
+      if (!isDrawerRef.current && !botDrawing) return;        // o host mantém o desenho registrado dos bots
+      ch.send({ type: 'broadcast', event: 'sync-all', payload: { acts: acts.current, botImage: botImageRef.current } });
     });
     ch.on('broadcast', { event: 'sync-all' }, ({ payload }) => {
       if (isDrawerRef.current) return;
       acts.current = payload?.acts || []; replay();
+      atualizarImagemBot(payload?.botImage || null);
     });
     ch.on('broadcast', { event: 'guess' }, ({ payload }) => onGuessMsg(payload));
     ch.on('broadcast', { event: 'report' }, ({ payload }) => onReportMsg(payload));
@@ -3650,6 +3689,40 @@ const Sala = ({ roomId, name, photo, players, onLeave, onAbrirPicker, zoomOut })
           background: '#fff', touchAction: 'none', WebkitUserSelect: 'none', userSelect: 'none',
           WebkitTouchCallout: 'none',
           cursor: isDrawer ? (tool === 'fill' ? 'cell' : 'crosshair') : 'default' }} />
+
+      {state?.phase === 'drawing' && botImage && (
+        <div style={{ position: 'absolute', inset: 0, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: '#fff', pointerEvents: 'none' }}>
+          {botImage.kind === 'bot-image' && !botImage.broken ? (
+            <>
+              <img src={botImage.imageUrl} alt={botImage.title || 'Ilustração licenciada'}
+                onError={() => atualizarImagemBot(current => current?.imageUrl === botImage.imageUrl ? { ...current, broken: true } : current)}
+                style={{ maxWidth: '90%', maxHeight: '86%', objectFit: 'contain' }} />
+              <div style={{ position: 'absolute', left: 8, right: 8, bottom: 6, display: 'flex', justifyContent: 'center', pointerEvents: 'auto' }}>
+                <div style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  padding: '4px 8px', borderRadius: 7, background: 'rgba(255,255,255,.92)', color: '#334155', fontSize: 10 }}>
+                  <a href={botImage.sourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>
+                    {botImage.title || 'Imagem'}
+                  </a>
+                  {botImage.creator && <> · {botImage.creatorUrl
+                    ? <a href={botImage.creatorUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>{botImage.creator}</a>
+                    : botImage.creator}</>}
+                  {' · '}
+                  {botImage.licenseUrl
+                    ? <a href={botImage.licenseUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>
+                        {(botImage.license || '').toUpperCase()}{botImage.licenseVersion ? ` ${botImage.licenseVersion}` : ''}
+                      </a>
+                    : `${(botImage.license || '').toUpperCase()}${botImage.licenseVersion ? ` ${botImage.licenseVersion}` : ''}`}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div style={{ padding: 18, textAlign: 'center', color: '#64748B', fontSize: 14, fontWeight: 700 }}>
+              Imagem ainda não cadastrada para esta palavra.
+            </div>
+          )}
+        </div>
+      )}
 
       {state?.phase !== 'drawing' && (
         <div className="up-scroll up-result" style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
