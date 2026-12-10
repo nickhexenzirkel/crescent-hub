@@ -95,32 +95,51 @@ const fmtWinDate = (iso) => {
 };
 
 /* Card de ganhador: foto quadrada com nome/data por cima. Admin ganha os botões de trocar foto e remover. */
-const WinnerCard = ({ h, big, isAdmin, uploading, onOpen, onUpload, onRemove }) => (
-  <div onClick={() => h.photoUrl && onOpen(h.photoUrl)}
-    style={{ position: 'relative', width: '100%', aspectRatio: '1', borderRadius: big ? 16 : 13, overflow: 'hidden',
-      cursor: h.photoUrl ? 'zoom-in' : 'default',
-      background: h.photoUrl ? `center/cover no-repeat url(${h.photoUrl})` : `linear-gradient(135deg,${T.gold}26,${T.gold}0d)`,
-      border: `1px solid ${T.border}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-    {!h.photoUrl && <CameraIcon size={big ? 38 : 26} color={T.textT}/>}
-    <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: big ? '12px 14px 10px' : '18px 9px 7px',
-      background: 'linear-gradient(0deg, rgba(0,0,0,.72), rgba(0,0,0,0))', color: '#fff' }}>
-      <div style={{ fontSize: big ? 16 : 12.5, fontWeight: 800, fontFamily: 'var(--font-brand)', textShadow: '0 1px 3px rgba(0,0,0,.5)',
-        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.label}</div>
-      <div style={{ fontSize: big ? 11 : 10, opacity: .85 }}>{fmtWinDate(h.at)}</div>
-    </div>
-    {isAdmin && (
-      <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', top: 7, right: 7, display: 'flex', gap: 5 }}>
-        <button onClick={() => onUpload(h.id)} disabled={uploading} title={h.photoUrl ? 'Trocar foto' : 'Adicionar foto'}
-          style={{ width: 28, height: 28, borderRadius: 8, border: 'none', cursor: 'pointer', background: 'rgba(0,0,0,.55)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: uploading ? .6 : 1 }}>
-          <CameraIcon size={14} color="#fff"/>
-        </button>
-        <button onClick={() => onRemove(h.id)} title="Remover ganhador"
-          style={{ width: 28, height: 28, borderRadius: 8, border: 'none', cursor: 'pointer', background: 'rgba(192,64,80,.85)', color: '#fff', fontSize: 15, lineHeight: 1 }}>×</button>
+const WinnerCard = ({ h, big, isAdmin, uploading, onOpen, onUpload, onRemove, imageRoot = null }) => {
+  const cardRef = useRef(null);
+  const [loadPhoto, setLoadPhoto] = useState(false);
+
+  useEffect(() => {
+    if (!h.photoUrl || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setLoadPhoto(true);
+        observer.disconnect();
+      }
+    }, { root: imageRoot?.current || null, rootMargin: '200px' });
+    if (cardRef.current) observer.observe(cardRef.current);
+    return () => observer.disconnect();
+  }, [h.photoUrl, imageRoot]);
+
+  return (
+    <div ref={cardRef} onClick={() => h.photoUrl && onOpen(h.photoUrl)}
+      style={{ position: 'relative', width: '100%', aspectRatio: '1', borderRadius: big ? 16 : 13, overflow: 'hidden',
+        cursor: h.photoUrl ? 'zoom-in' : 'default',
+        background: `linear-gradient(135deg,${T.gold}26,${T.gold}0d)`,
+        border: `1px solid ${T.border}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      {h.photoUrl && (loadPhoto || typeof IntersectionObserver === 'undefined') && <img src={h.photoUrl} alt={h.label} loading="lazy" decoding="async"
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}/>}
+      {!h.photoUrl && <CameraIcon size={big ? 38 : 26} color={T.textT}/>}
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: big ? '12px 14px 10px' : '18px 9px 7px',
+        background: 'linear-gradient(0deg, rgba(0,0,0,.72), rgba(0,0,0,0))', color: '#fff' }}>
+        <div style={{ fontSize: big ? 16 : 12.5, fontWeight: 800, fontFamily: 'var(--font-brand)', textShadow: '0 1px 3px rgba(0,0,0,.5)',
+          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.label}</div>
+        <div style={{ fontSize: big ? 11 : 10, opacity: .85 }}>{fmtWinDate(h.at)}</div>
       </div>
-    )}
-  </div>
-);
+      {isAdmin && (
+        <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', top: 7, right: 7, display: 'flex', gap: 5 }}>
+          <button onClick={() => onUpload(h.id)} disabled={uploading} title={h.photoUrl ? 'Trocar foto' : 'Adicionar foto'}
+            style={{ width: 28, height: 28, borderRadius: 8, border: 'none', cursor: 'pointer', background: 'rgba(0,0,0,.55)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: uploading ? .6 : 1 }}>
+            <CameraIcon size={14} color="#fff"/>
+          </button>
+          <button onClick={() => onRemove(h.id)} title="Remover ganhador"
+            style={{ width: 28, height: 28, borderRadius: 8, border: 'none', cursor: 'pointer', background: 'rgba(192,64,80,.85)', color: '#fff', fontSize: 15, lineHeight: 1 }}>×</button>
+        </div>
+      )}
+    </div>
+  );
+};
 
 /* Nome CURTO pra caber no gomo: só o primeiro nome (números ficam inteiros). Se dois participantes
    tiverem o mesmo primeiro nome, acrescenta a inicial do sobrenome ("Ana S." / "Ana M."). O nome
@@ -305,6 +324,7 @@ const TabRoletaSorte = () => {
   const [durSeg, setDurSeg] = useState(() => { try { return Math.min(DUR_MAX_S, Math.max(DUR_MIN_S, Number(localStorage.getItem('roleta_dur_seg')) || 15)); } catch { return 15; } });
   useEffect(() => { try { localStorage.setItem('roleta_dur_modo', durModo); localStorage.setItem('roleta_dur_seg', String(durSeg)); } catch { /* sem localStorage */ } }, [durModo, durSeg]);
   const stageRef = useRef(null);
+  const allScrollRef = useRef(null);
   const [stageW, setStageW] = useState(880); // largura do palco da roleta (px)
   useEffect(() => {
     const el = stageRef.current;
@@ -442,13 +462,14 @@ const TabRoletaSorte = () => {
 
   // O giro já grava o ganhador no histórico na hora do clique (pra todo mundo), mas ele só pode APARECER
   // depois que a roleta para — senão entrega o resultado antes do fim. Esconde o giro em andamento.
-  const historyView = history.filter(h => !(spin && h.id === spin.id && spinProgress(spin) < 1));
+  const spinFinished = !!spin && spinProgress(spin) >= 1;
+  const historyView = history.filter(h => !(spin && h.id === spin.id && !spinFinished));
   // O disco SEMPRE mostra os gomos CONGELADOS do giro (spin.entries) — o mesmo vetor em que o ângulo final foi
   // calculado. Desenhar a lista atual (`entries`) fazia a roleta parar num gomo diferente do sorteado se alguém
   // mexesse nos participantes durante/depois do giro, ou se o PC de quem assistia tivesse a lista desatualizada.
   const wheelEntries = spin?.entries?.length ? spin.entries : entries;
   const poolMudou = !!spin?.entries?.length && entries.map(e => e.id).join('|') !== spin.entries.map(e => e.id).join('|');
-  const winnerLabel = phase === 'done' && spin ? spin.entries?.[spin.winnerIndex]?.label : null;
+  const winnerLabel = spinFinished ? spin.entries?.[spin.winnerIndex]?.label : null;
   const spinning = phase === 'spinning';
 
   // ── Ações do admin ──────────────────────────────────────────────────
@@ -1007,12 +1028,12 @@ const TabRoletaSorte = () => {
               <button onClick={() => setAllOpen(false)}
                 style={{ width: 36, height: 36, borderRadius: '50%', border: 'none', cursor: 'pointer', background: T.surfaceSub || 'rgba(0,0,0,.08)', color: T.text, fontSize: 18 }}>×</button>
             </div>
-            <div style={{ overflowY: 'auto', padding: 20, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 14 }}>
+            <div ref={allScrollRef} style={{ overflowY: 'auto', padding: 20, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 14 }}>
               {historyView.map((h, i) => (
                 <div key={h.id} style={{ position: 'relative' }}>
                   <span style={{ position: 'absolute', top: 8, left: 8, zIndex: 2, minWidth: 24, padding: '2px 7px', borderRadius: 999, background: 'rgba(0,0,0,.6)',
                     color: '#fff', fontSize: 11, fontWeight: 800, textAlign: 'center' }}>#{i + 1}</span>
-                  <WinnerCard h={h} isAdmin={isAdmin} uploading={uploadingId === h.id} onOpen={setLightboxUrl} onUpload={triggerUpload} onRemove={removeWinner}/>
+                  <WinnerCard h={h} isAdmin={isAdmin} uploading={uploadingId === h.id} onOpen={setLightboxUrl} onUpload={triggerUpload} onRemove={removeWinner} imageRoot={allScrollRef}/>
                 </div>
               ))}
             </div>

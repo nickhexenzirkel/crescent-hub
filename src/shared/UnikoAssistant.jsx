@@ -796,9 +796,8 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inH
   useEffect(() => onAssistantSkinChange((id) => setSkinId(id || 'default')), []);
   useEffect(() => onAssistantScaleChange((v) => setScale(v || 1)), []);
 
-  // ── CAPTURE O UNIKO: avisa SÓ quando está no Portal do Colaborador e há um Uniko disponível.
-  // Ouve o estado emitido pelo widget (captureUniko pub/sub). Heartbeat + sprite + fala.
-  const lastCaptureId = useRef(null);
+  // ── CAPTURE O UNIKO: o estado disponível controla o sprite e as ações de captura,
+  // sem abrir o balão de fala do assistente.
   useEffect(() => {
     const off = onCaptureState((s) => {
       if (s?.captured) {
@@ -819,23 +818,6 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inH
     });
     return off;
   }, [say]);
-
-  // Ao surgir um Uniko disponível, avisa (e fica reforçando a cada ~22s) — em QUALQUER tela.
-  // Fora do Portal, manda o colaborador ir olhar lá; dentro do Portal, aponta pro card.
-  useEffect(() => {
-    if (!captureAlert) { lastCaptureId.current = null; return; }
-    const announce = () => {
-      const msg = inPortalRef.current
-        ? `Olha ali! Um ${captureAlert.name} apareceu pra capturar — me arraste até ele! ✨`
-        : `Corre olhar no Portal do Colaborador — apareceu uma coisa surpreendente lá! 👀✨`;
-      // dismissable:false — some sozinho depois de alguns segundos, sem precisar clicar
-      // "Ok" (o aviso já se repete a cada 22s enquanto o Uniko estiver disponível).
-      say(msg, { sprite: imgRef.current.CAPTURE, dismissable: false });
-    };
-    if (captureAlert.id !== lastCaptureId.current) { lastCaptureId.current = captureAlert.id; announce(); }
-    const id = setInterval(() => { if (captureRef.current) announce(); }, 22000);
-    return () => clearInterval(id);
-  }, [captureAlert, say]);
 
   // ── CAPTURE O NÚMERO: mesmo mecanismo acima, sistema paralelo (captureNumero.js) —
   // dá pra ter os dois eventos rolando ao mesmo tempo sem um atrapalhar o outro.
