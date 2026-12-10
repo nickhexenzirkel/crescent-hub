@@ -129,7 +129,7 @@ begin
         v_seen := array_append(v_seen, v_num);
 
         begin
-          if exists (select 1 from public.capture_numero_captures where numero_value = v_num) then
+          if exists (select 1 from public.capture_numero_captures c where c.numero_value = v_num) then
             continue;
           end if;
 
