@@ -67,17 +67,11 @@ export function resolveNumeroChoice(choice, pool, maxWinners, rnd = Math.random)
   const p = cleanPool(pool);
   if (!p.length) return { numeroValue: 1 }; // sem pool (não deveria acontecer — o admin sempre marca pelo menos 1)
   if (choice === RANDOM_NUMERO_ID) return { numeroValue: p[Math.floor(rnd() * p.length)] };
-  // Por vaga: embaralha e distribui sem repetir enquanto houver número diferente sobrando.
-  const values = [];
-  while (values.length < maxWinners) {
-    const deck = [...p];
-    for (let i = deck.length - 1; i > 0; i--) {
-      const j = Math.floor(rnd() * (i + 1));
-      [deck[i], deck[j]] = [deck[j], deck[i]];
-    }
-    values.push(...deck);
+  const slotNumeroValues = [...p];
+  for (let i = slotNumeroValues.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [slotNumeroValues[i], slotNumeroValues[j]] = [slotNumeroValues[j], slotNumeroValues[i]];
   }
-  const slotNumeroValues = values.slice(0, maxWinners);
   return { numeroValue: slotNumeroValues[0], slotNumeroValues };
 }
 
@@ -221,13 +215,15 @@ export function subscribeCaptureWinner(cfg, onWinner) {
 export async function claimCapture(cfg, numeroValue) {
   const me = getAuthUser()?.name || 'Você';
   const max = maxWinnersFor(cfg);
-  const values = Array.isArray(cfg?.slotNumeroValues) && cfg.slotNumeroValues.length
-    ? cfg.slotNumeroValues.slice(0, max)
+  const uniqueNumbers = Array.isArray(cfg?.slotNumeroValues) && cfg.slotNumeroValues.length > 0;
+  const values = uniqueNumbers
+    ? [...new Set([...cfg.slotNumeroValues, ...(Array.isArray(cfg.pool) ? cfg.pool : [])]
+      .filter(n => Number.isInteger(n) && n >= 1 && n <= 100))]
     : Array.from({ length: max }, () => numeroValue);
   try {
     const { data, error } = await _supabase.rpc('capture_numero_try', {
       p_event_id: captureEventId(cfg), p_player: me,
-      p_numero_values: values, p_max_winners: max,
+      p_numero_values: values, p_max_winners: max, p_unique_numbers: uniqueNumbers,
     });
     if (error) {
       console.error('[capture-numero] claimCapture (rpc) falhou:', error);
@@ -239,13 +235,12 @@ export async function claimCapture(cfg, numeroValue) {
         winner: { player: me, numeroValue: row.numero_value ?? numeroValue, at: new Date().toISOString() } };
     }
     if (row?.already_mine) return { won: false, alreadyMine: true, isFull: false, winner: null };
-    // Não ganhou e não é meu — só é "esgotado" se a lista real estiver cheia; senão
-    // é recusa (`rejected`) e quem chamou deixa tentar de novo (mesmo raciocínio do
-    // claimCapture do Uniko: a função pode recusar por outro motivo além de esgotar).
     const winners = await fetchCaptureWinners(cfg);
     const lista = winners || [];
-    const cheio = lista.length >= maxWinnersFor(cfg);
-    return { won: false, alreadyMine: false, isFull: cheio, rejected: !cheio, winner: null, winners: lista };
+    const slotsFull = lista.length >= maxWinnersFor(cfg);
+    const numbersExhausted = uniqueNumbers && !!row?.is_full && !slotsFull;
+    const isFull = !!row?.is_full || slotsFull;
+    return { won: false, alreadyMine: false, isFull, numbersExhausted, rejected: !isFull, winner: null, winners: lista };
   } catch (e) {
     console.error('[capture-numero] claimCapture lançou exceção:', e);
     return { won: false, alreadyMine: false, isFull: false, winner: null, networkError: true };
@@ -314,6 +309,13 @@ export async function fetchAllCaptures() {
   } catch { return {}; }
 }
 
+// ADMIN: remove um número da coleção de todos os jogadores que o capturaram.
+export async function deleteNumeroFromCollections(numeroValue) {
+  const { data, error } = await _supabase.rpc('capture_numero_delete_number', { p_numero_value: numeroValue });
+  if (error) throw new Error(error.message);
+  return Number(data) || 0;
+}
+
 export function addToMyNumeroCollection(numeroValue) {
   try {
     const list = getCapturedNumeros();
@@ -347,17 +349,8 @@ export async function syncNumeroCollectionFromServer() {
 // ADMIN: reseta a coleção "Capture o Número" — de TODOS ou de um jogador específico.
 // Apaga as capturas (coleção) e o lock do evento (libera nova captura).
 export async function resetNumeroCaptures({ player } = {}) {
-  // Sempre filtra por `player` (texto, presente nas duas tabelas) — `numero_value`/
-  // `event_id` não servem de coluna "apaga tudo" aqui: numero_value é integer (um
-  // neq('__none__') nele vira erro 400 de cast) e nada garante event_id não-nulo.
-  const wipe = async (table) => {
-    let q = _supabase.from(table).delete();
-    q = player ? q.eq('player', player) : q.neq('player', '__none__'); // sem player → apaga tudo
-    const { error } = await q;
-    if (error) throw new Error(error.message);
-  };
-  await wipe('capture_numero_captures');
-  await wipe('capture_numero_event');
+  const { error } = await _supabase.rpc('capture_numero_reset', { p_player: player || null });
+  if (error) throw new Error(error.message);
 }
 
 /* ══════════════════════════════════════════════════════════════════════════

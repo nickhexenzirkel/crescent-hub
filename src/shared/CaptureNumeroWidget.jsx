@@ -61,9 +61,10 @@ function playCaptureAlert() {
 const CaptureNumeroWidget = ({ cfg, inPortal = false }) => {
   const [available, setAvailable] = useState(false);
   const [winners, setWinners]     = useState([]); // até maxWinners: [{player, at, numeroValue}]
+  const [poolExhausted, setPoolExhausted] = useState(false);
   // Modo "aleatório por vaga" (cfg.slotNumeroValues): cada vaga tem o seu número — o
   // que está na tela é o da PRÓXIMA vaga livre. Nos outros modos é sempre cfg.numeroValue.
-  const perSlot = Array.isArray(cfg?.slotNumeroValues) && cfg.slotNumeroValues.length > 1;
+  const perSlot = Array.isArray(cfg?.slotNumeroValues) && cfg.slotNumeroValues.length > 0;
   const numeroValue = numeroValueForSlot(cfg, winners.length);
   const th = GOLD;
   const [phase, setPhase]         = useState('idle'); // idle | thrown | error | caught
@@ -77,7 +78,7 @@ const CaptureNumeroWidget = ({ cfg, inPortal = false }) => {
   const maxWinners = maxWinnersFor(cfg);
   const me      = getAuthUser()?.name;
   const myWin   = winners.find(w => w.player === me) || null;
-  const isFull  = winners.length >= maxWinners;
+  const isFull  = winners.length >= maxWinners || poolExhausted;
   const latestWinner = winners.length ? winners[winners.length - 1] : null;
   const panelWinner  = myWin || latestWinner; // só define o TEMPO de exibição do painel (30 min)
 
@@ -101,6 +102,7 @@ const CaptureNumeroWidget = ({ cfg, inPortal = false }) => {
     resolvingRef.current = false;
     revealArmedRef.current = null;
     setWinners([]);
+    setPoolExhausted(false);
     setAvailable(false);
     setChecked(false);
     setPriorCount(null);
@@ -337,7 +339,7 @@ const CaptureNumeroWidget = ({ cfg, inPortal = false }) => {
     // desatualizado — duas capturas quase simultâneas apostavam na mesma vaga
     // e saíam com o MESMO número, mesmo no modo "cada vaga é diferente").
     const guessValue = numeroValueForSlot(cfg, winners.length);
-    const { won, alreadyMine, isFull: full, rejected, winner, winners: fullList, networkError } = await claimCapture(cfg, guessValue);
+    const { won, alreadyMine, isFull: full, numbersExhausted, rejected, winner, winners: fullList, networkError } = await claimCapture(cfg, guessValue);
     if (networkError || rejected) {
       setPhase('error');
       setTimeout(() => { setPhase('idle'); resolvingRef.current = false; }, 1800);
@@ -359,6 +361,11 @@ const CaptureNumeroWidget = ({ cfg, inPortal = false }) => {
         return next;
       });
       emitCaptureNumeroState({ available: false, numeroValue: finalValue, captured: true });
+    } else if (!alreadyMine && numbersExhausted) {
+      setPoolExhausted(true);
+      setWinners(fullList || []);
+      setCaptureResult(cfg, fullList || []);
+      emitCaptureNumeroState({ available: false, numeroValue: null, captured: true });
     } else if (!alreadyMine && full && fullList?.length) {
       setWinners(fullList);
       setCaptureResult(cfg, fullList);
@@ -424,7 +431,7 @@ const CaptureNumeroWidget = ({ cfg, inPortal = false }) => {
             <div style={{ width: 72, height: 72, borderRadius: '50%', flexShrink: 0, background: 'rgba(255,255,255,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, fontWeight: 900, color: 'rgba(255,255,255,.4)', fontFamily: 'var(--font-brand)' }}>🎰</div>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '.16em', color: th.glow, textShadow: `0 0 10px ${th.accent}` }}>
-                {isFull ? '★ TODAS AS VAGAS FORAM USADAS ★' : encontroAberto ? '★ ALGUÉM JÁ CAPTUROU ★' : '★ O SORTEIO ACABOU ★'}
+                {poolExhausted ? '★ NÚMEROS DO POOL ESGOTADOS ★' : isFull ? '★ TODAS AS VAGAS FORAM USADAS ★' : encontroAberto ? '★ ALGUÉM JÁ CAPTUROU ★' : '★ O SORTEIO ACABOU ★'}
               </div>
               <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', fontFamily: 'var(--font-brand)', marginTop: 1 }}>
                 {isFull
@@ -438,12 +445,22 @@ const CaptureNumeroWidget = ({ cfg, inPortal = false }) => {
                     : `${sobrando === 1 ? 'A outra vaga ficou' : `As outras ${sobrando} vagas ficaram`} sem dono — o sorteio foi encerrado.`}
                 </div>
               )}
+              {poolExhausted && <div style={{ fontSize: 11.5, color: th.ink, marginTop: 4 }}>Todos os números selecionados já têm dono. Nenhum será repetido.</div>}
               <div style={{ fontSize: 11.5, color: th.ink, marginTop: 5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {isFull ? '' : 'Capturou: '}{winners.map(w => w.player).join(', ')}
               </div>
             </div>
           </div>
         </div>
+    );
+  }
+
+  if (poolExhausted && !winnerActive) {
+    return wrap(
+      <div style={{ pointerEvents: 'auto', width: '100%', borderRadius: 16, padding: '16px 20px', background: th.scene, border: `1px solid ${th.accent}`, color: '#fff', textAlign: 'center', boxShadow: `0 12px 32px ${th.accent}44` }}>
+        <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.14em', color: th.glow }}>★ NÚMEROS DO POOL ESGOTADOS ★</div>
+        <div style={{ fontSize: 13, fontWeight: 700, marginTop: 5 }}>Todos os números selecionados já têm dono. Nenhum será repetido.</div>
+      </div>
     );
   }
 

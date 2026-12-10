@@ -39,7 +39,7 @@ import {
 } from '../../shared/captureUniko';
 import {
   saveCaptureConfig as saveCaptureNumeroConfig,
-  resetNumeroCaptures, fetchAllCaptures as fetchAllNumeroCaptures,
+  resetNumeroCaptures, fetchAllCaptures as fetchAllNumeroCaptures, deleteNumeroFromCollections,
   RANDOM_NUMERO_ID, RANDOM_PER_SLOT_ID as NUMERO_RANDOM_PER_SLOT_ID, isRandomNumeroChoice,
   resolveNumeroChoice,
   loadCaptureSchedule as loadCaptureNumeroSchedule, saveCaptureSchedule as saveCaptureNumeroSchedule,
@@ -1749,11 +1749,34 @@ const DashboardRH = ({onBack, adminName='Administrador', role='admin', initialTa
   const [numAllLoading, setNumAllLoading]   = useState(false);
   const [numGridSearch, setNumGridSearch]   = useState('');
   const [numGridDetail, setNumGridDetail]   = useState(null); // número aberto no popover
+  const [numGridDeleting, setNumGridDeleting] = useState(false);
+  const [numGridDeleteMsg, setNumGridDeleteMsg] = useState('');
   const loadNumAllCaptures = async () => {
     setNumAllLoading(true);
     try { setNumAllCaptures(await fetchAllNumeroCaptures()); } finally { setNumAllLoading(false); setNumAllLoaded(true); }
   };
   useEffect(() => { if (tab === 'capture-numero') loadNumAllCaptures(); }, [tab]);
+  const deleteNumFromAllCollections = async () => {
+    const owners = numAllCaptures[numGridDetail] || [];
+    if (!owners.length || numGridDeleting) return;
+    if (!window.confirm(`Excluir o número ${numGridDetail} da coleção de todas as ${owners.length} pessoas que o capturaram? Essa ação não pode ser desfeita.`)) return;
+    setNumGridDeleting(true);
+    setNumGridDeleteMsg('');
+    try {
+      const deleted = await deleteNumeroFromCollections(numGridDetail);
+      setNumAllCaptures(prev => {
+        const next = { ...prev };
+        delete next[numGridDetail];
+        return next;
+      });
+      setNumGridDetail(null);
+      setNumGridDeleteMsg(`✅ Número ${numGridDetail} removido da coleção de ${deleted} pessoa${deleted === 1 ? '' : 's'}.`);
+    } catch (e) {
+      setNumGridDeleteMsg('❌ ' + (e.message || 'Erro ao excluir o número'));
+    } finally {
+      setNumGridDeleting(false);
+    }
+  };
 
   // ── Lembretes & Alexa programada ────────────────────────
   const [lembretes, setLembretes]       = useState([]);
@@ -4826,7 +4849,7 @@ const DashboardRH = ({onBack, adminName='Administrador', role='admin', initialTa
                     <div style={{fontSize:11,color:T.textT,marginTop:5,lineHeight:1.4}}>
                       {numSchedForm.numeroMode===RANDOM_NUMERO_ID
                         ? <>⚠️ Nesse modo, as vagas sorteiam pessoas diferentes, mas todo mundo leva o <b>mesmo</b> número.</>
-                        : <>Cada captura sorteia um número diferente do pool marcado acima (se sobrar mais vaga que número, algum se repete).</>}
+                        : <>Cada vaga recebe um número ainda sem dono do pool marcado. Se os números disponíveis acabarem, as vagas restantes não repetem nenhum número.</>}
                     </div>
                   </div>
 
@@ -4944,6 +4967,7 @@ const DashboardRH = ({onBack, adminName='Administrador', role='admin', initialTa
                     <div style={{fontSize:12,color:T.textS,marginTop:3}}>
                       Grade com todos os números já sorteados (de qualquer jogador, em qualquer evento). Clique num número capturado pra ver quem pegou.
                     </div>
+                    {numGridDeleteMsg&&<div style={{fontSize:12,color:numGridDeleteMsg.startsWith('✅')?(T.success||'#3a9'):'#C04050',fontWeight:600,marginTop:6}}>{numGridDeleteMsg}</div>}
                   </div>
                   <button onClick={loadNumAllCaptures} disabled={numAllLoading}
                     style={{flexShrink:0,display:'inline-flex',alignItems:'center',gap:6,padding:'7px 13px',borderRadius:9,border:`1px solid ${T.border}`,background:'transparent',color:T.textS,cursor:numAllLoading?'wait':'pointer',fontSize:12,fontWeight:700,fontFamily:'var(--font-body)',opacity:numAllLoading?.6:1}}>
@@ -5040,7 +5064,13 @@ const DashboardRH = ({onBack, adminName='Administrador', role='admin', initialTa
                         </div>
                       ))}
                     </div>
-                    <button onClick={()=>setNumGridDetail(null)} style={{margin:'0 14px 16px',padding:'10px 0',borderRadius:10,border:'none',cursor:'pointer',background:`linear-gradient(135deg,${T.gold},${T.goldL||T.gold}cc)`,color:'#fff',fontWeight:700,fontSize:13,fontFamily:'var(--font-body)'}}>Fechar</button>
+                    <div style={{display:'flex',gap:8,margin:'0 14px 16px'}}>
+                      <button onClick={deleteNumFromAllCollections} disabled={numGridDeleting}
+                        style={{flex:1,padding:'10px 8px',borderRadius:10,border:`1px solid ${(T.danger||'#C04050')}55`,cursor:numGridDeleting?'wait':'pointer',background:'transparent',color:T.danger||'#C04050',fontWeight:700,fontSize:12,fontFamily:'var(--font-body)',opacity:numGridDeleting?.6:1}}>
+                        {numGridDeleting?'Excluindo…':'🗑️ Excluir de todos'}
+                      </button>
+                      <button onClick={()=>setNumGridDetail(null)} disabled={numGridDeleting} style={{flex:1,padding:'10px 8px',borderRadius:10,border:'none',cursor:numGridDeleting?'default':'pointer',background:`linear-gradient(135deg,${T.gold},${T.goldL||T.gold}cc)`,color:'#fff',fontWeight:700,fontSize:13,fontFamily:'var(--font-body)'}}>Fechar</button>
+                    </div>
                   </div>
                 </div>
               )}
