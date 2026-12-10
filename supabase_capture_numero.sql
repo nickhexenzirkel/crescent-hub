@@ -135,7 +135,7 @@ begin
 
           insert into public.capture_numero_issued (numero_value, event_id, player, captured_at)
           values (v_num, p_event_id, p_player, now())
-          on conflict (numero_value) do nothing;
+          on conflict do nothing;
           get diagnostics v_claimed = row_count;
           if v_claimed = 0 then
             continue;
@@ -145,8 +145,7 @@ begin
           values (p_event_id, p_player, v_num, v_slot, now());
 
           insert into public.capture_numero_captures (player, numero_value, captured_at)
-          values (p_player, v_num, now())
-          on conflict (player, numero_value) do nothing;
+          values (p_player, v_num, now());
 
           return query select true, false, false, v_num;
           return;
