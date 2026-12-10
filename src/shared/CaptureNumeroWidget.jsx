@@ -62,6 +62,7 @@ const CaptureNumeroWidget = ({ cfg, inPortal = false }) => {
   const [available, setAvailable] = useState(false);
   const [winners, setWinners]     = useState([]); // até maxWinners: [{player, at, numeroValue}]
   const [poolExhausted, setPoolExhausted] = useState(false);
+  const [captureErrorText, setCaptureErrorText] = useState('');
   // Modo "aleatório por vaga" (cfg.slotNumeroValues): cada vaga tem o seu número — o
   // que está na tela é o da PRÓXIMA vaga livre. Nos outros modos é sempre cfg.numeroValue.
   const perSlot = Array.isArray(cfg?.slotNumeroValues) && cfg.slotNumeroValues.length > 0;
@@ -103,6 +104,7 @@ const CaptureNumeroWidget = ({ cfg, inPortal = false }) => {
     revealArmedRef.current = null;
     setWinners([]);
     setPoolExhausted(false);
+    setCaptureErrorText('');
     setAvailable(false);
     setChecked(false);
     setPriorCount(null);
@@ -331,6 +333,7 @@ const CaptureNumeroWidget = ({ cfg, inPortal = false }) => {
   // UMA tentativa só — captura sempre na primeira (sem chance de escapar).
   const resolveAttempt = async () => {
     resolvingRef.current = true;
+    setCaptureErrorText('');
     // `guessValue` é só o palpite otimista de qual vaga é a próxima (pra manter
     // o parâmetro antigo da função) — quem decide o número DE VERDADE é o
     // servidor, com base na vaga que a captura realmente ocupou (ver
@@ -339,8 +342,11 @@ const CaptureNumeroWidget = ({ cfg, inPortal = false }) => {
     // desatualizado — duas capturas quase simultâneas apostavam na mesma vaga
     // e saíam com o MESMO número, mesmo no modo "cada vaga é diferente").
     const guessValue = numeroValueForSlot(cfg, winners.length);
-    const { won, alreadyMine, isFull: full, numbersExhausted, rejected, winner, winners: fullList, networkError } = await claimCapture(cfg, guessValue);
+    const { won, alreadyMine, isFull: full, numbersExhausted, rejected, winner, winners: fullList, networkError, schemaMismatch } = await claimCapture(cfg, guessValue);
     if (networkError || rejected) {
+      setCaptureErrorText(schemaMismatch
+        ? 'Atualização do banco necessária. Reaplique o SQL do Capture o Número no Supabase.'
+        : 'Erro de conexão — tente novamente.');
       setPhase('error');
       setTimeout(() => { setPhase('idle'); resolvingRef.current = false; }, 1800);
       return;
@@ -519,7 +525,7 @@ const CaptureNumeroWidget = ({ cfg, inPortal = false }) => {
 
           {phase === 'error' && (
             <div style={{ position: 'absolute', left: 0, right: 0, top: 62, textAlign: 'center', zIndex: 7, pointerEvents: 'none' }}>
-              <div style={{ display: 'inline-block', padding: '5px 14px', borderRadius: 12, background: 'rgba(0,0,0,.55)', color: '#ffb0b0', fontWeight: 800, fontSize: 13, border: '1px solid rgba(255,80,80,.4)' }}>Erro de conexão — tenta de novo</div>
+              <div style={{ display: 'inline-block', maxWidth: '90%', padding: '5px 14px', borderRadius: 12, background: 'rgba(0,0,0,.7)', color: '#ffb0b0', fontWeight: 800, fontSize: 12, border: '1px solid rgba(255,80,80,.4)' }}>{captureErrorText || 'Erro de conexão — tente novamente.'}</div>
             </div>
           )}
 

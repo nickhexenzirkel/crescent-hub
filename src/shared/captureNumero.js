@@ -226,8 +226,11 @@ export async function claimCapture(cfg, numeroValue) {
       p_numero_values: values, p_max_winners: max, p_unique_numbers: uniqueNumbers,
     });
     if (error) {
-      console.error('[capture-numero] claimCapture (rpc) falhou:', error);
-      return { won: false, alreadyMine: false, isFull: false, winner: null, networkError: true };
+      console.error('[capture-numero] claimCapture (rpc) falhou:', error.code, error.message, error.details, error.hint);
+      return {
+        won: false, alreadyMine: false, isFull: false, winner: null, networkError: true,
+        schemaMismatch: error.code === 'PGRST202' || error.code === '42883',
+      };
     }
     const row = Array.isArray(data) ? data[0] : data;
     if (row?.ok) {

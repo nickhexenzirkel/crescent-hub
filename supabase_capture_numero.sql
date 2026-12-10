@@ -278,3 +278,5 @@ from pg_publication_tables
 where pubname = 'supabase_realtime'
   and tablename in ('settings', 'capture_numero_event', 'capture_numero_captures')
 order by tablename;
+
+notify pgrst, 'reload schema';
