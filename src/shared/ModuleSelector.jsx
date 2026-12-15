@@ -580,7 +580,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
     // `fixo`: o Portal é o módulo principal — sempre o primeiro, e nasce grande.
     {id:'colaborador',      label:'Portal do Colaborador', sub:'Portal RH completo',               icon:IcoColab,       color:T.gold, bg:T.goldGl, tag:'Principal',  adminOnly:false, fixo:true},
     {id:'alexa',            label:'Central Alexa',         sub:'Festival · Música · Biblioteca',   icon:IcoAlexa,       color:T.gold, bg:T.goldGl, tag:'Música',     adminOnly:false},
-    {id:'faturamento',      label:'Oficina Estelar',       sub:'Controle de Notas · Assinatura',   icon:IcoFaturamento, color:T.gold, bg:T.goldGl, tag:'Documentos', adminOnly:false},
+    {id:'faturamento',      label:'Oficina Uniko',         sub:'Controle de Notas · Assinatura',   icon:IcoFaturamento, color:T.gold, bg:T.goldGl, tag:'Documentos', adminOnly:false},
     {id:'amigo-secreto',    label:'Amigo Secreto',         sub:'Sugestões · Edição 2026',          icon:IcoAmigoSecreto,color:T.blue, bg:T.blueGl||T.goldGl, tag:'Temporário', tagTemporario:true, adminOnly:false},
     // Uniko FIT acompanha o tema como os outros (era laranja fixo até set/2026).
     {id:'uniko-fit',        label:'Uniko FIT',             sub:'Check-in de treino · Ranking',     icon:IcoFit,         color:T.gold, bg:T.goldGl, tag:'Fitness',    adminOnly:false},

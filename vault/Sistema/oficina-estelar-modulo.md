@@ -5,7 +5,7 @@ metadata:
   type: project
 ---
 
-O modulo exibido como **"Oficina Estelar"** tem id interno `faturamento` (`src/modules/faturamento/`, rota `screen==='faturamento'`). Foi renomeado de "Faturamento" e liberado para todos (`adminOnly:false` no ModuleSelector).
+O modulo exibido na selecao de modulos como **"Oficina Uniko"** tem id interno `faturamento` (`src/modules/faturamento/`, rota `screen==='faturamento'`). Seu nome anterior era "Oficina Estelar"; antes disso, "Faturamento". Foi liberado para todos (`adminOnly:false` no ModuleSelector).
 
 **Busca de notas fiscais no Gmail** (`extension-notas-email/` + `PainelObservacoesNotas.jsx`): a extensão abre uma janela do Gmail para cada conta configurada e pesquisa as contas em paralelo. O painel exibe o progresso separado por conta. Ao alterar os arquivos da extensão, recarregue-a em `chrome://extensions` e atualize o Uniko (F5).
 

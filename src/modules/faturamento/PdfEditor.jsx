@@ -837,8 +837,39 @@ export const PdfEditor = ({ onDoc }) => {
       for (let i = 0; i < pages.length; i++) {
         const page = docPages[i]; if (!page) continue;
         const H = page.getHeight();
+        const annsPg = annosPorPagina.get(pages[i].id) || EMPTY_ARR;
 
-        for (const a of (annosPorPagina.get(pages[i].id) || EMPTY_ARR)) {
+        /* 1ª passada: cobre o texto original de tudo que foi editado.
+           A caixa de cobertura tem que ser IGUAL à que aparece na tela: o fundo
+           opaco do campo editável cresce junto com o texto novo (mais largo e/ou
+           com mais linhas que o original) e esconde o que estiver embaixo,
+           inclusive trechos vizinhos. Antes a cobertura usava só a largura do
+           trecho original, então o resto da frase antiga ficava visível por
+           baixo do texto novo. Fazer isso numa passada à parte também impede
+           que a cobertura de um trecho apague o texto novo de outro. */
+        for (const a of annsPg) {
+          if (a.type !== 'text' || !a.isOriginal || a.str === a.orig) continue;
+          const bg = a.bg || bgExtra.get(a.id) || WHITE_BG;
+          let coverW = a.w, nLinhas = 1;
+          try {
+            const font = await getFont(a.serif, a.bold, a.italic);
+            const novo = sanitizeWinAnsi(a.str) || '';
+            const linhas = novo.split('\n');
+            nLinhas = linhas.length;
+            const ow = font.widthOfTextAtSize(sanitizeWinAnsi(a.orig), a.fs) || 1;
+            const sxCov = clamp(a.w / ow, 0.25, 4);
+            const novoW = Math.max(0, ...linhas.map(l => font.widthOfTextAtSize(l, a.fs) * sxCov));
+            coverW = Math.max(a.w, novoW);
+          } catch { /* sem medida: usa a largura original */ }
+          const extra = (nLinhas - 1) * a.fs * 1.18;
+          page.drawRectangle({
+            x: a.x - 1, y: H - a.top - a.fs*1.28 - extra,
+            width: coverW + 2, height: a.fs*1.45 + extra,
+            color: rgb(bg.r/255, bg.g/255, bg.b/255),
+          });
+        }
+
+        for (const a of annsPg) {
           if (a.type === 'whiteout') {
             page.drawRectangle({ x:a.x, y:H-a.top-a.h, width:a.w, height:a.h, color:rgb(1,1,1) });
             continue;
@@ -852,11 +883,7 @@ export const PdfEditor = ({ onDoc }) => {
           const changed = !a.isOriginal || a.str !== a.orig;
           if (!changed) continue;
 
-          // cobre o texto original com a cor de fundo LOCAL (atrás do texto)
-          if (a.isOriginal) {
-            const bg = a.bg || bgExtra.get(a.id) || WHITE_BG;
-            page.drawRectangle({ x:a.x-1, y:H-a.top-a.fs*1.28, width:a.w+2, height:a.fs*1.45, color:rgb(bg.r/255, bg.g/255, bg.b/255) });
-          }
+          // (a cobertura do texto original já foi desenhada na 1ª passada)
           const text = sanitizeWinAnsi(a.str);
           if (!text) continue;
 

@@ -6,7 +6,7 @@
 export const MODULES_CATALOG = [
   { id: 'colaborador', label: 'Portal do Colaborador' },
   { id: 'alexa', label: 'Central Alexa' },
-  { id: 'faturamento', label: 'Oficina Estelar' },
+  { id: 'faturamento', label: 'Oficina Uniko' },
   { id: 'uniko-fit', label: 'Uniko FIT' },
   { id: 'dashboard', label: 'Dashboard RH' },
   { id: 'ponto', label: 'Ponto Eletrônico' },

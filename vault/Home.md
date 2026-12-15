@@ -47,7 +47,7 @@ Abra a pasta `vault/` como um cofre (vault) no Obsidian.
 - [[module-selector-orbita]] — Tela de seleção de módulos (ModuleSelector.jsx) — mobile em lista, desktop em órbita elíptica ao redor do mascote
 - [[notificacoes-desktop]] — Como funcionam as notificações (lembretes/avisos RH) e o pop-up desktop via extensão Cat-bot
 - [[oficina-de-uniko]] — Oficina de Uniko — criar Unikos personalizados (fora do código) no Dashboard RH, aba Capture o Uniko
-- [[oficina-estelar-modulo]] — Modulo "Oficina Estelar" (id interno faturamento) — assinatura automatica de PDF e historico
+- [[oficina-estelar-modulo]] — Modulo "Oficina Uniko" (id interno faturamento) — assinatura automatica de PDF e historico
 - [[oficio-emissao]] — Aba "Ofício de Emissão" na Oficina Estelar — porte da Solicitação de Pagamento do Uniko Detetive (Electron), 2 modelos (Eusébio e Juazeiro do Piauí)
 - [[contracheque-gerado-pdf]] — Contracheque "Gerado pelo Uniko": como o PDF é gerado e o bug do recorte lateral (corrigido 18/out/2026)
 - [[controle-clientes]] — Aba "Controle de Clientes" na Oficina Estelar: carteira (comercial/cliente/categoria/período/setor/método) em 4 modelos de planilha, impressão horizontal/vertical
