@@ -7,7 +7,7 @@ metadata:
 
 # Amigo Secreto
 
-Módulo temporário no seletor de módulos. Colaboradores autenticados podem consultar e pesquisar a lista, inclusive os de cargos em modo restrito; somente administrador vê o controle de importação XLSX. O módulo não pode ser ocultado por regras de visibilidade. A etiqueta “Temporário” é visual e não remove o módulo ou os dados automaticamente.
+Módulo temporário de consulta e importação das sugestões do Amigo Secreto 2026. Atualmente está oculto para todos: `AMIGO_SECRETO_ATIVO = false` em `src/shared/featureFlags.js`. O card não aparece, a navegação ao módulo é bloqueada e o estado de histórico antigo redireciona ao seletor. Os dados e o código não são removidos; para reexibir, ative a flag.
 
 ## Planilha
 

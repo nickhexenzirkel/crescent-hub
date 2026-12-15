@@ -17,7 +17,7 @@ import { nomeChamado, useNomesExibicao } from './nomeExibicao';
 import { aplicarVisibilidade, useVisibilidade } from './visibilidade';
 import { isVisitante } from './visitante';
 import { useVisitanteConfig, moduloLiberadoVisitante, abasVisitante } from './visitanteConfig';
-import { UNIKO_FIT_ATIVO } from './featureFlags';
+import { AMIGO_SECRETO_ATIVO, UNIKO_FIT_ATIVO } from './featureFlags';
 
 /* Ordem pessoal dos módulos na tela — por usuário (mesmo padrão de outras
    preferências client-only do app: chave por CPF, senão nome, senão 'anon'). */
@@ -632,6 +632,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
   const filteredMods = aplicarVisibilidade('modulo', [...allMods, ...atalhoMods]
     .filter(m => {
       if (m.id === 'uniko-fit' && !UNIKO_FIT_ATIVO) return false;
+      if (m.id === 'amigo-secreto' && !AMIGO_SECRETO_ATIVO) return false;
       if (m.id === 'email') return !visitante;
       if (m.id === 'colaborador') return !visitante || moduloLiberadoVisitante(visitanteCfg, m.id);
       // Visitante: Dashboard RH → Configurar Visitante decide módulo por módulo
@@ -656,7 +657,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
   // Computador: 1ª vez (sem ordem salva) usa esta sequência. Depois que a
   // pessoa reorganiza, lista do celular e grade do computador seguem a MESMA
   // ordem escolhida por ela.
-  const ORDEM_PADRAO = ['colaborador','mercado-estelar','alexa','faturamento','amigo-secreto','dashboard','conexao-setorial','ponto','uniko-fit','info-adicional','uniko-safer','uniko-security','7-beneficios','uniko-call','prestacao-contas','email'];
+  const ORDEM_PADRAO = ['colaborador','mercado-estelar','alexa','faturamento','dashboard','conexao-setorial','ponto','uniko-fit','info-adicional','uniko-safer','uniko-security','7-beneficios','uniko-call','prestacao-contas','email'];
   const modsTela = order.length ? mods : fixarPrincipal(applyOrder(filteredMods, ORDEM_PADRAO));
   /* Reordenar no celular é por SETAS, não arrastando. Não é preguiça: o
      drag-and-drop HTML5 (o mesmo que a grade usa no computador) simplesmente não

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { T, FONTS, onThemeChange } from './contexts/theme';
 import { SERVER_URL, supabase as _supabase, loadUserPhoto, fetchPhotoByName, USER } from './contexts/user';
 import { criarUsuarioVisitante, isVisitante } from './shared/visitante';
-import { UNIKO_FIT_ATIVO } from './shared/featureFlags';
+import { AMIGO_SECRETO_ATIVO, UNIKO_FIT_ATIVO } from './shared/featureFlags';
 import { useVisitanteConfig, moduloLiberadoVisitante, abasVisitante } from './shared/visitanteConfig';
 import { carregarNomesExibicao, nomeChamado } from './shared/nomeExibicao';
 import { useCaixaEntrada } from './shared/menuWidgets';
@@ -26,7 +26,6 @@ import UnikoSecurity from './modules/uniko-security';
 import UnikoCall from './modules/uniko-call';
 import Beneficios7 from './modules/beneficios-7';
 import PrestacaoContas from './modules/prestacao-contas';
-import AmigoSecreto from './modules/amigo-secreto';
 import Apresentacao from './modules/apresentacao';
 import Email from './modules/email';
 import { getStatus as getEmailStatus, listMessages as listEmailMessages } from './modules/email/api';
@@ -394,6 +393,12 @@ export default function CrescentHub() {
     const onPop = (e) => {
       const s = e.state?.screen;
       if (s) {
+        if (s === 'amigo-secreto' && !AMIGO_SECRETO_ATIVO) {
+          const destination = authUser ? 'modules' : 'login';
+          window.history.replaceState({ screen: destination }, '', `#${destination}`);
+          ss(destination);
+          return;
+        }
         if (s === 'apresentacao' && authUser?.role !== 'admin') {
           const destination = authUser ? 'modules' : 'login';
           window.history.replaceState({ screen: destination }, '', `#${destination}`);
@@ -494,6 +499,7 @@ export default function CrescentHub() {
 
   const handleModuleSelect = (id, initialTab) => {
     if (id === 'uniko-fit' && !UNIKO_FIT_ATIVO) return;
+    if (id === 'amigo-secreto' && !AMIGO_SECRETO_ATIVO) return;
     if (id === 'apresentacao' && authUser?.role !== 'admin') return;
     // Conexão Setorial é liberada pra todo mundo — não entra na lista abaixo.
     // Moderador tem o mesmo acesso de admin ao ponto e ao dashboard (esse último
@@ -1100,7 +1106,6 @@ export default function CrescentHub() {
           {screen==='uniko-call' && (authUser?.role==='admin'||cargoModules.has('uniko-call')) && <UnikoCall onBack={handleGoBack}/>}
           {screen==='prestacao-contas' && (authUser?.role==='admin'||cargoModules.has('prestacao-contas')) && <PrestacaoContas onBack={handleGoBack} authUser={authUser}/>}
           {screen==='email' && authUser && !isVisitante(authUser) && <Email onBack={handleGoBack} authUser={authUser}/>}
-          {screen==='amigo-secreto' && <AmigoSecreto onBack={handleGoBack} authUser={authUser}/>}
         </div>
 
         {/* ── Aviso Urgente — tela cheia ── */}
