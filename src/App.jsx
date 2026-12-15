@@ -27,6 +27,7 @@ import UnikoCall from './modules/uniko-call';
 import Beneficios7 from './modules/beneficios-7';
 import PrestacaoContas from './modules/prestacao-contas';
 import AmigoSecreto from './modules/amigo-secreto';
+import Apresentacao from './modules/apresentacao';
 import Email from './modules/email';
 import { getStatus as getEmailStatus, listMessages as listEmailMessages } from './modules/email/api';
 import { faturamentoAposInicioDaSessao } from './modules/email/faturamentoEmailUtils';
@@ -391,7 +392,16 @@ export default function CrescentHub() {
   useEffect(() => {
     const onPop = (e) => {
       const s = e.state?.screen;
-      if (s) { ss(s); return; }
+      if (s) {
+        if (s === 'apresentacao' && authUser?.role !== 'admin') {
+          const destination = authUser ? 'modules' : 'login';
+          window.history.replaceState({ screen: destination }, '', `#${destination}`);
+          ss(destination);
+          return;
+        }
+        ss(s);
+        return;
+      }
       // state nulo = entrada sem `screen` no histórico (ex.: uma entrada de
       // antes do replaceState do login rodar, ou uma pulada de mais de um
       // `history.go()` de dentro de algum módulo — ver `sair()` da Oficina
@@ -483,6 +493,7 @@ export default function CrescentHub() {
 
   const handleModuleSelect = (id, initialTab) => {
     if (id === 'uniko-fit' && !UNIKO_FIT_ATIVO) return;
+    if (id === 'apresentacao' && authUser?.role !== 'admin') return;
     // Conexão Setorial é liberada pra todo mundo — não entra na lista abaixo.
     // Moderador tem o mesmo acesso de admin ao ponto e ao dashboard (esse último
     // com abas restritas — ver filtragem de TABS dentro do DashboardRH).
@@ -1072,6 +1083,7 @@ export default function CrescentHub() {
           {screen==='landing'     && <LandingPage    onStart={()=>navPush('login')} onGuest={handleGuestLogin}/>}
           {screen==='login'       && <LoginScreen    onLogin={handleLogin} onGuest={handleGuestLogin}/>}
           {screen==='modules'     && <ModuleSelector onSelect={handleModuleSelect} authUser={authUser} onLogout={handleLogout} onOpenNotificationSettings={() => setNotificationSettingsOpen(true)} userPhoto={userPhoto} cargoModules={cargoModules} cargoRestricted={cargoRestricted} cargoTabRestrictions={cargoTabRestrictions}/>}
+          {screen==='apresentacao' && authUser?.role==='admin' && <Apresentacao onBack={handleGoBack}/>}
           {screen==='colaborador' && <Portal         onBack={handleGoBack} onGoAlexa={()=>navPush('alexa')} userPhoto={userPhoto} onPhotoChange={p=>setUserPhoto(p)} initialTab={portalInitialTab} visitante={isVisitante(authUser)} restrictedTabs={isVisitante(authUser) ? abasVisitante(visitanteCfg,'colaborador') : (isPlainColaborador ? cargoTabRestrictions['colaborador'] : undefined)} restrictedLembretesTabs={isVisitante(authUser) ? abasVisitante(visitanteCfg,'lembretes') : undefined}/>}
           {screen==='ponto'       && (authUser?.role==='admin'||authUser?.role==='moderador'||cargoModules.has('ponto')) && <PontoEletronico onBack={handleGoBack} isAdmin={true}/>}
           {screen==='dashboard'   && (authUser?.role==='admin'||authUser?.role==='moderador'||cargoModules.has('dashboard')) && <DashboardRH onBack={handleGoBack} adminName={authUser.name} role={authUser.role} initialTab={portalInitialTab}/>}

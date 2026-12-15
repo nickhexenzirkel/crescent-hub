@@ -484,6 +484,12 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
       <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
     </svg>
   );
+  const IcoPresentation = (
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="18" height="14" rx="2"/>
+      <path d="M12 17v4M8 21h8M10 7l5 3-5 3z"/>
+    </svg>
+  );
   const IcoPonto = (
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
       <rect x="3" y="4" width="18" height="18" rx="2"/>
@@ -585,6 +591,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
     // Uniko FIT acompanha o tema como os outros (era laranja fixo até set/2026).
     {id:'uniko-fit',        label:'Uniko FIT',             sub:'Check-in de treino · Ranking',     icon:IcoFit,         color:T.gold, bg:T.goldGl, tag:'Fitness',    adminOnly:false},
     {id:'dashboard',        label:'Dashboard RH',          sub:'Gestão · Funcionários',            icon:IcoDash,        color:T.gold, bg:T.goldGl, tag:'Admin',      adminOnly:true},
+    {id:'apresentacao',     label:'Apresentação',          sub:'Apresentação institucional',       icon:IcoPresentation,color:T.gold, bg:T.goldGl, tag:'Admin',      adminOnly:true, adminRoleOnly:true},
     {id:'ponto',            label:'Ponto Eletrônico',      sub:'Leitor de arquivo AFD',            icon:IcoPonto,       color:T.gold, bg:T.goldGl, tag:'Admin',      adminOnly:true},
     {id:'mercado-estelar',  label:'Prisma Store',          sub:'Loja de benefícios e recompensas', icon:IcoMercado,     color:T.gold, bg:T.goldGl, tag:'Recompensas', adminOnly:false},
     {id:'conexao-setorial', label:'Trello',                sub:'Quadro Kanban · Salas por assunto',  icon:IcoConexao,        color:T.gold, bg:T.goldGl, tag:'Equipe',     adminOnly:false},
@@ -631,6 +638,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
       // (os admin-only de verdade já ficam de fora pela checagem comum abaixo,
       // já que `temCargoPara` nunca bate pra quem não tem cargo real).
       if (visitante && !moduloLiberadoVisitante(visitanteCfg, m.id)) return false;
+      if (m.adminRoleOnly) return isAdmin;
       // Atalho aponta pra um módulo de verdade via `m.modulo` (ex: atalho
       // "Seus Dados" → módulo 'colaborador') — no modo restrito, checa esse
       // alvo real, senão um atalho furava a restrição do card principal.

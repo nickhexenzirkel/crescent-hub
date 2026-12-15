@@ -1,8 +1,9 @@
 // src/shared/modulesCatalog.js
-// Lista de todos os módulos do Uniko, pra liberar por cargo em Dashboard RH
+// Módulos liberáveis por cargo em Dashboard RH
 // → Gerenciar Permissões. Mantida em sincronia manual com o array `allMods`
 // de ModuleSelector.jsx — se um módulo novo entrar lá, adicione aqui também
 // (os `id` têm que ser IDÊNTICOS aos usados em ModuleSelector/App.jsx).
+// Módulos exclusivos do role admin (como Apresentação) ficam fora deste catálogo.
 export const MODULES_CATALOG = [
   { id: 'colaborador', label: 'Portal do Colaborador' },
   { id: 'alexa', label: 'Central Alexa' },
