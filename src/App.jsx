@@ -73,6 +73,7 @@ const IcoPrestacaoContas = (
 
 export default function CrescentHub() {
   const [screen, ss]       = useState('landing');
+  const [assistantDragging, setAssistantDragging] = useState(false);
   const [authUser, setAuthUser] = useState(null);
   const [usageTheme, setUsageTheme] = useState(() => localStorage.getItem('ch_theme') || 'blue');
   const usageOwner = useRef('');
@@ -1083,7 +1084,7 @@ export default function CrescentHub() {
           {screen==='landing'     && <LandingPage    onStart={()=>navPush('login')} onGuest={handleGuestLogin}/>}
           {screen==='login'       && <LoginScreen    onLogin={handleLogin} onGuest={handleGuestLogin}/>}
           {screen==='modules'     && <ModuleSelector onSelect={handleModuleSelect} authUser={authUser} onLogout={handleLogout} onOpenNotificationSettings={() => setNotificationSettingsOpen(true)} userPhoto={userPhoto} cargoModules={cargoModules} cargoRestricted={cargoRestricted} cargoTabRestrictions={cargoTabRestrictions}/>}
-          {screen==='apresentacao' && authUser?.role==='admin' && <Apresentacao onBack={handleGoBack}/>}
+          {screen==='apresentacao' && authUser?.role==='admin' && <Apresentacao onBack={handleGoBack} assistantDragging={assistantDragging}/>}
           {screen==='colaborador' && <Portal         onBack={handleGoBack} onGoAlexa={()=>navPush('alexa')} userPhoto={userPhoto} onPhotoChange={p=>setUserPhoto(p)} initialTab={portalInitialTab} visitante={isVisitante(authUser)} restrictedTabs={isVisitante(authUser) ? abasVisitante(visitanteCfg,'colaborador') : (isPlainColaborador ? cargoTabRestrictions['colaborador'] : undefined)} restrictedLembretesTabs={isVisitante(authUser) ? abasVisitante(visitanteCfg,'lembretes') : undefined}/>}
           {screen==='ponto'       && (authUser?.role==='admin'||authUser?.role==='moderador'||cargoModules.has('ponto')) && <PontoEletronico onBack={handleGoBack} isAdmin={true}/>}
           {screen==='dashboard'   && (authUser?.role==='admin'||authUser?.role==='moderador'||cargoModules.has('dashboard')) && <DashboardRH onBack={handleGoBack} adminName={authUser.name} role={authUser.role} initialTab={portalInitialTab}/>}
@@ -1186,7 +1187,7 @@ export default function CrescentHub() {
         {/* ── Assistente UNIKO — posição contextual; ancorado no destaque da tela inicial ── */}
         {/* Some dentro do Uniko Fit e do Uniko Safer (pedido explícito — layout próprio, sem espaço pro robô). */}
         {/* Também some no módulo 7 Benefícios: lá só o assistente virtual da própria 7 Benefícios deve aparecer (pedido explícito). */}
-        {screen!=='uniko-fit' && screen!=='uniko-safer' && screen!=='uniko-security' && screen!=='uniko-call' && screen!=='7-beneficios' && !(isMobile && screen==='alexa') && <AssistenteGlobal authUser={authUser} notif={lembreteNotif} onDismissNotif={dismissNotif} inPortal={screen==='colaborador'} inHome={screen==='modules'} />}
+        {screen!=='uniko-fit' && screen!=='uniko-safer' && screen!=='uniko-security' && screen!=='uniko-call' && screen!=='7-beneficios' && !(isMobile && screen==='alexa') && <AssistenteGlobal authUser={authUser} notif={lembreteNotif} onDismissNotif={dismissNotif} onDragStateChange={setAssistantDragging} inPortal={screen==='colaborador'} inHome={screen==='modules'} />}
 
         {/* ── Tarefas de hoje fixadas (alfinete no widget do menu) — flutua em qualquer tela ── */}
         {authUser && <TarefasFixas authUser={authUser} />}

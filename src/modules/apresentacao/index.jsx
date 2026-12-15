@@ -11,7 +11,7 @@ const htmlComFotos = deckHtml
   .replace('__FOTO_BOLOS__', bolosUrl)
   .replace('__FOTO_SPA__', spaUrl);
 
-export default function Apresentacao({ onBack }) {
+export default function Apresentacao({ onBack, assistantDragging = false }) {
   return (
     <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: T.page, color: T.text, fontFamily: 'var(--font-body)' }}>
       <header style={{ minHeight: 52, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '8px 16px', background: T.surface, borderBottom: `1px solid ${T.border}` }}>
@@ -24,7 +24,7 @@ export default function Apresentacao({ onBack }) {
         title="Apresentação institucional do Uniko"
         srcDoc={htmlComFotos}
         sandbox="allow-scripts"
-        style={{ width: '100%', flex: 1, minHeight: 0, border: 0, background: '#101725' }}
+        style={{ width: '100%', flex: 1, minHeight: 0, border: 0, background: '#101725', pointerEvents: assistantDragging ? 'none' : 'auto' }}
       />
     </div>
   );

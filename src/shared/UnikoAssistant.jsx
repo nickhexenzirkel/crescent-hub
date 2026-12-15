@@ -556,7 +556,7 @@ const UnikoFace = ({ size, src, talking, skin }) => {
   );
 };
 
-const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inHome = false }) => {
+const UnikoAssistant = ({ authUser, notif, onDismissNotif, onDragStateChange, inPortal = false, inHome = false }) => {
   const lerFixado = () => { try { return localStorage.getItem('uniko_assistente_fixado') === '1'; } catch { return false; } };
   const [fixado, setFixado] = useState(lerFixado);         // painel fixo: fica aberto, sem fechar sozinho
   const fixadoRef = useRef(fixado); fixadoRef.current = fixado;
@@ -1333,7 +1333,8 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inH
   const startDrag = useCallback((cx, cy) => {
     dragRef.current = { sx: cx, sy: cy, ox: posRef.current.x, oy: posRef.current.y, moved: false };
     setDragging(true);
-  }, []);
+    onDragStateChange?.(true);
+  }, [onDragStateChange]);
   useEffect(() => {
     // Barreira invisível: enquanto NÃO tem Uniko spawnado (nem painel de resultado ativo),
     // o assistente não pode ser arrastado PARA DENTRO da área do Capture o Uniko (evita
@@ -1388,6 +1389,7 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inH
       dragRef.current = null;
       setDragging(false);
       if (!d) return;
+      onDragStateChange?.(false);
       if (!d.moved) { setOpen(o => (fixadoRef.current ? true : !o)); return; } // foi um toque/clique → abre o chat
 
       // ── ARREMESSO: soltou o assistente em cima do Uniko OU do Número do widget? ──
@@ -1441,13 +1443,14 @@ const UnikoAssistant = ({ authUser, notif, onDismissNotif, inPortal = false, inH
     document.addEventListener('touchend', onUp);
     document.addEventListener('touchcancel', onUp);
     return () => {
+      if (dragRef.current) onDragStateChange?.(false);
       document.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('mouseup', onUp);
       document.removeEventListener('touchmove', onTouchMove);
       document.removeEventListener('touchend', onUp);
       document.removeEventListener('touchcancel', onUp);
     };
-  }, []);
+  }, [onDragStateChange]);
   // Na tela inicial, ancora no espaço da ilustração do hero; nas demais telas,
   // preserva o dock escolhido pela pessoa. No desktop, também mantém o dock e
   // permite arrastar o assistente normalmente.
