@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { T } from '../../contexts/theme';
 import { supabase } from '../../contexts/user';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -35,7 +35,6 @@ const NAV = [
 const labelOf = (options, value) => options.find(([key]) => key === value)?.[1] || value || '—';
 const asDate = (value) => value ? new Date(value).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }) : '—';
 const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase() || '?';
-const norm = (value) => String(value || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 
 function Icon({ children, size = 18, strokeWidth = 1.8 }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -46,43 +45,6 @@ function makeEvents(data) {
   return [...(data.events || [])]
     .filter(row => row.created_at && row.actor && row.summary)
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-}
-
-function activityBuckets(events, days, nowValue) {
-  const now = new Date(nowValue);
-  const count = days === 7 ? 7 : days === 30 ? 10 : 13;
-  const bucketDays = Math.ceil(days / count);
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - days + 1);
-  const buckets = Array.from({ length: count }, (_, index) => {
-    const date = new Date(start);
-    date.setDate(start.getDate() + index * bucketDays);
-    return { label: date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), count: 0 };
-  });
-  for (const event of events) {
-    const age = Math.floor((now.getTime() - new Date(event.created_at).getTime()) / 86400000);
-    if (age < 0 || age >= days) continue;
-    const index = Math.min(count - 1, Math.floor((days - 1 - age) / bucketDays));
-    buckets[index].count++;
-  }
-  return buckets;
-}
-
-function BarChart({ events, days, color, now }) {
-  const buckets = now ? activityBuckets(events, days, now) : [];
-  const max = Math.max(1, ...buckets.map(item => item.count));
-  return (
-    <div style={{ display: 'flex', alignItems: 'end', gap: 5, height: 86, paddingTop: 10 }}>
-      {buckets.map((bucket, index) => (
-        <div key={`${bucket.label}-${index}`} title={`${bucket.label}: ${bucket.count} atualizações`}
-          style={{ flex: 1, minWidth: 3, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'end', alignItems: 'center', gap: 4 }}>
-          <div style={{ width: '100%', maxWidth: 24, height: `${Math.max(4, bucket.count / max * 58)}px`, borderRadius: '5px 5px 2px 2px', background: color, opacity: bucket.count ? 0.9 : 0.18 }} />
-          {index % (days === 7 ? 1 : 2) === 0 && <span style={{ fontSize: 9, color: T.textT, whiteSpace: 'nowrap' }}>{bucket.label}</span>}
-        </div>
-      ))}
-    </div>
-  );
 }
 
 function Progress({ value, color = T.blue, height = 8 }) {
@@ -101,9 +63,6 @@ export default function Desenvolvimento({ onBack, authUser }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [toast, setToast] = useState('');
-  const [period, setPeriod] = useState(30);
-  const [now, setNow] = useState(0);
-  const [changedSinceVisit, setChangedSinceVisit] = useState([]);
   const [ideaFilters, setIdeaFilters] = useState({ author: '', category: '', module: '', status: '' });
   const [ideaFormOpen, setIdeaFormOpen] = useState(false);
   const [selectedIdea, setSelectedIdea] = useState(null);
@@ -122,7 +81,6 @@ export default function Desenvolvimento({ onBack, authUser }) {
   const [profileEditing, setProfileEditing] = useState(null);
   const [profileForm, setProfileForm] = useState({ name: '', area: '', current_activity: '', next_focus: '' });
   const [saving, setSaving] = useState(false);
-  const visitRecorded = useRef(false);
   const myName = authUser?.name || 'Nicolas Andrade Barboza';
   const brand = T.blue || '#3478C8';
   const border = T.border || 'rgba(52,120,200,.16)';
@@ -165,16 +123,8 @@ export default function Desenvolvimento({ onBack, authUser }) {
     let mounted = true;
     const loadSafely = async () => {
       try {
-        const loaded = await loadData();
+        await loadData();
         if (!mounted) return;
-        if (!visitRecorded.current) {
-          visitRecorded.current = true;
-          const visitKey = `development_last_visit_${authUser?.cpf || ''}`;
-          const lastVisit = Number(localStorage.getItem(visitKey) || 0);
-          const rows = makeEvents(loaded);
-          setChangedSinceVisit(lastVisit ? rows.filter(row => new Date(row.created_at).getTime() > lastVisit).slice(0, 6) : []);
-          localStorage.setItem(visitKey, String(Date.now()));
-        }
       } catch (error) {
         if (!mounted) return;
         setLoadError(error?.message || 'Não foi possível carregar os dados da Central.');
@@ -197,21 +147,7 @@ export default function Desenvolvimento({ onBack, authUser }) {
     };
   }, [authUser, loadData]);
 
-  useEffect(() => {
-    const firstTick = window.setTimeout(() => setNow(Date.now()), 0);
-    const interval = window.setInterval(() => setNow(Date.now()), 60000);
-    return () => {
-      window.clearTimeout(firstTick);
-      window.clearInterval(interval);
-    };
-  }, []);
-
   const events = useMemo(() => makeEvents(data), [data]);
-  const eventsInPeriod = useMemo(() => {
-    if (!now) return [];
-    const since = now - period * 86400000;
-    return events.filter(event => new Date(event.created_at).getTime() >= since);
-  }, [events, now, period]);
   const activeSprint = data.sprints.find(sprint => sprint.status === 'ativa') || null;
   const sprintProgress = (sprintId) => {
     const tasks = data.sprintTasks.filter(task => task.sprint_id === sprintId);
@@ -221,18 +157,8 @@ export default function Desenvolvimento({ onBack, authUser }) {
   };
   const activeSprintTasks = activeSprint ? data.sprintTasks.filter(task => task.sprint_id === activeSprint.id) : [];
   const activeSprintProgress = activeSprint ? sprintProgress(activeSprint.id) : 0;
-  const completedSprintTasks = data.sprintTasks.filter(task => task.status === 'concluida');
-  const inProgressSprintTasks = data.sprintTasks.filter(task => task.status === 'em_andamento');
-  const pendingSprintTasks = data.sprintTasks.filter(task => task.status === 'pendente');
   const plannedSprints = data.sprints.filter(sprint => sprint.status === 'planejada');
   const pendingIdeas = data.ideas.filter(idea => ['nova', 'em_avaliacao'].includes(idea.status)).length;
-  const projectStats = [
-    { label: 'Tarefas concluídas nas Sprints', value: completedSprintTasks.length, color: '#299D78' },
-    { label: 'Tarefas em andamento nas Sprints', value: inProgressSprintTasks.length, color: brand },
-    { label: 'Tarefas pendentes nas Sprints', value: pendingSprintTasks.length, color: '#D99538' },
-    { label: 'Ideias registradas', value: data.ideas.length, color: brand },
-    { label: 'Sprints concluídas', value: data.sprints.filter(sprint => sprint.status === 'concluida').length, color: '#D99538' },
-  ];
 
   const notify = (message) => {
     setToast(message);
@@ -412,15 +338,26 @@ export default function Desenvolvimento({ onBack, authUser }) {
   const selectedSprintTasks = selectedSprint
     ? data.sprintTasks.filter(task => task.sprint_id === selectedSprint.id)
     : [];
-  const sprintEvents = selectedSprint ? events.filter(event => event.entity_id === selectedSprint.id).slice(0, 30) : [];
+  const sprintEvents = useMemo(
+    () => selectedSprint
+      ? events.filter(event => event.entity_type === 'sprint' && String(event.entity_id) === String(selectedSprint.id)).slice(0, 30)
+      : [],
+    [events, selectedSprint],
+  );
   const availableTransfers = data.sprints.filter(sprint => sprint.status === 'planejada' && sprint.id !== finishSprintId);
-  const latestEvents = events.slice(0, 8);
   const defaultProfiles = [
     { id: 'nicolas', name: 'Nicolas Andrade Barboza', area: 'Desenvolvimento', current_activity: '', next_focus: '' },
     { id: 'integrante_2', name: 'Integrante 2', area: 'A definir', current_activity: '', next_focus: '' },
   ];
   const profileRows = defaultProfiles.map(fallback =>
     data.profiles.find(profile => profile.id === fallback.id) || fallback);
+  const navigateToSprint = (sprint = null) => {
+    setSelectedSprintId(sprint?.id || null);
+    setSprintFilter(sprint?.status || 'planejada');
+    setSprintSection('resumo');
+    setSprintTaskForm({ title: '', description: '' });
+    setPage('sprints');
+  };
 
   const box = {
     background: surface, border: `1px solid ${border}`, borderRadius: 18,
@@ -457,133 +394,86 @@ export default function Desenvolvimento({ onBack, authUser }) {
   );
 
   const renderPanel = () => (
-    <div style={{ display: 'grid', gap: 18 }}>
-      {changedSinceVisit.length > 0 && <section style={{ ...box, padding: '16px 18px', borderLeft: `4px solid ${brand}` }}>
-        <div style={{ fontSize: 14, fontWeight: 800, color: T.text, marginBottom: 8 }}>O que mudou desde sua última visita?</div>
-        {renderEventList(changedSinceVisit, 'Nenhuma novidade desde o último acesso.')}
-      </section>}
-      <section>
-        <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
-          <div>
-            <div style={{ fontSize: 17, fontWeight: 800, color: T.text }}>Resumo geral</div>
-            <div style={{ fontSize: 12, color: T.textT, marginTop: 3 }}>Acompanhamento das Sprints, tarefas e ideias da equipe.</div>
-          </div>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${isMobile ? 2 : 6}, minmax(0, 1fr))`, gap: 10 }}>
-          {[
-            { label: 'Sprint ativa', value: activeSprint?.name || 'Nenhuma', note: activeSprint ? `${activeSprintProgress}% concluída` : 'Ainda não iniciada', icon: NAV[2].icon },
-            { label: 'Tarefas na Sprint ativa', value: activeSprintTasks.length, note: `${plannedSprints.length} Sprints planejadas`, icon: <><path d="M4 19V5M4 19h17" /><path d="m7 15 4-4 3 2 6-7" /></> },
-            { label: 'Tarefas concluídas', value: completedSprintTasks.length, note: 'Nas Sprints', icon: <><path d="m5 12 4 4L19 6" /><circle cx="12" cy="12" r="9" /></> },
-            { label: 'Tarefas em andamento', value: inProgressSprintTasks.length, note: 'Nas Sprints', icon: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></> },
-            { label: 'Ideias aguardando avaliação', value: pendingIdeas, note: 'Novas ou em avaliação', icon: NAV[1].icon },
-            { label: 'Tarefas pendentes', value: pendingSprintTasks.length, note: 'Nas Sprints', icon: <><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></> },
-          ].map((item, index) => <div key={item.label} style={{ ...box, padding: 14, minWidth: 0, gridColumn: isMobile && index === 0 ? 'span 2' : undefined }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, color: brand }}>
-              <span style={{ fontSize: 10.5, fontWeight: 800, lineHeight: 1.4, color: T.textT, textTransform: 'uppercase', letterSpacing: '.04em' }}>{item.label}</span>
-              <Icon size={16}>{item.icon}</Icon>
-            </div>
-            <div style={{ marginTop: 10, color: T.text, fontSize: index === 0 ? 14 : 22, fontWeight: 800, overflowWrap: 'anywhere' }}>{item.value}</div>
-            <div style={{ marginTop: 4, color: T.textT, fontSize: 10.5 }}>{item.note}</div>
-            {index === 0 && activeSprint && <div style={{ marginTop: 10 }}><Progress value={activeSprintProgress} color={brand} /></div>}
-          </div>)}
-        </div>
-      </section>
-
-      <section>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 10, flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ fontSize: 17, fontWeight: 800, color: T.text }}>Evolução dos integrantes</div>
-            <div style={{ fontSize: 12, color: T.textT, marginTop: 3 }}>Frequência de atividade não é uma medida de produtividade.</div>
-          </div>
-          <div style={{ display: 'flex', padding: 3, borderRadius: 11, background: T.blueGl || 'rgba(52,120,200,.08)' }}>
-            {[7, 30, 90].map(days => <button key={days} onClick={() => setPeriod(days)} style={{
-              ...button(false), border: 0, padding: '6px 10px', fontSize: 11.5,
-              background: period === days ? surface : 'transparent', color: period === days ? brand : T.textT,
-              boxShadow: period === days ? '0 2px 7px rgba(30,75,120,.1)' : 'none',
-            }}>{days} dias</button>)}
-          </div>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${isMobile ? 1 : 2}, minmax(0, 1fr))`, gap: 12 }}>
-          {(profileRows.length ? profileRows : [
-            { id: 'nicolas', name: 'Nicolas Andrade Barboza', area: 'Desenvolvimento' },
-            { id: 'integrante_2', name: 'Integrante 2', area: 'A definir' },
-          ]).map(profile => {
-            const personEvents = eventsInPeriod.filter(event => norm(event.actor) === norm(profile.name));
-            const personTasks = data.sprintTasks.filter(task => norm(task.created_by) === norm(profile.name));
-            const weekly = (personEvents.length / Math.max(1, period / 7)).toFixed(1);
-            const last = personEvents[0];
-            const editable = profileEditing === profile.id;
-            return <article key={profile.id} style={{ ...box, padding: 16 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ width: 42, height: 42, borderRadius: 14, display: 'grid', placeItems: 'center', background: T.blueGl || 'rgba(52,120,200,.11)', color: brand, fontSize: 13, fontWeight: 800 }}>{initials(profile.name)}</div>
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontWeight: 800, color: T.text, fontSize: 14 }}>{profile.name}</div>
-                  <div style={{ color: T.textT, fontSize: 11.5 }}>{profile.area || 'Área não definida'}</div>
-                </div>
-                <button onClick={() => editable ? setProfileEditing(null) : editProfile(profile)} style={button(false)}>{editable ? 'Cancelar' : 'Editar'}</button>
+    <div style={{ display: 'grid', gap: 12, maxWidth: 1040, margin: '0 auto' }}>
+      <section style={{ ...box, padding: isMobile ? 16 : 22 }}>
+        <div style={{ color: T.textT, fontSize: 10.5, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase' }}>Visão geral</div>
+        {activeSprint ? <>
+          <div style={{ display: 'flex', alignItems: 'start', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap', marginTop: 7 }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ color: T.text, fontSize: 20, fontWeight: 800 }}>{activeSprint.name}</div>
+              <div style={{ color: T.textT, fontSize: 12, marginTop: 4 }}>
+                Sprint em andamento · {asDate(activeSprint.starts_on)} – {asDate(activeSprint.ends_on)}
               </div>
-              {editable ? <form onSubmit={saveProfile} style={{ display: 'grid', gap: 9, marginTop: 13 }}>
-                <label style={fieldLabel}>Nome<input style={inputStyle} value={profileForm.name} onChange={e => setProfileForm({ ...profileForm, name: e.target.value })} /></label>
-                <label style={fieldLabel}>Área<input style={inputStyle} value={profileForm.area} onChange={e => setProfileForm({ ...profileForm, area: e.target.value })} /></label>
-                <label style={fieldLabel}>Atividade atual<input style={inputStyle} value={profileForm.current_activity} onChange={e => setProfileForm({ ...profileForm, current_activity: e.target.value })} /></label>
-                <label style={fieldLabel}>Próximo foco<input style={inputStyle} value={profileForm.next_focus} onChange={e => setProfileForm({ ...profileForm, next_focus: e.target.value })} /></label>
-                <button disabled={saving} style={button(true)}>Salvar informações</button>
-              </form> : <>
-                <div style={{ marginTop: 13, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                  {[
-                    ['Atividades no período', personEvents.length],
-                    ['Média semanal', `${weekly}`],
-                    ['Tarefas criadas', personTasks.length],
-                  ].map(([label, value]) => <div key={label} style={{ padding: 9, borderRadius: 11, background: T.page }}>
-                    <div style={{ color: T.textT, fontSize: 9.5, fontWeight: 700 }}>{label}</div>
-                    <div style={{ color: T.text, fontWeight: 800, fontSize: 17, marginTop: 3 }}>{value}</div>
-                  </div>)}
-                </div>
-                <BarChart events={personEvents} days={period} color={brand} now={now} />
-                <div style={{ display: 'grid', gap: 5, marginTop: 8, fontSize: 11.5, color: T.textS }}>
-                  <div><b>Última atualização:</b> {last ? `${asDate(last.created_at)} · ${last.summary}` : 'Sem atualizações no período'}</div>
-                  <div><b>Atividade atual:</b> {profile.current_activity || 'Não declarada'}</div>
-                  <div><b>Próximo foco:</b> {profile.next_focus || 'Não declarado'}</div>
-                  {profile.updated_by && <div style={{ color: T.textT }}>Informações registradas por {profile.updated_by}</div>}
-                </div>
-              </>}
-            </article>;
-          })}
-        </div>
-      </section>
-
-      <section>
-        <div style={{ fontSize: 17, fontWeight: 800, color: T.text, marginBottom: 10 }}>Evolução do projeto</div>
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${isMobile ? 2 : 5}, minmax(0, 1fr))`, gap: 10 }}>
-          {projectStats.map(item => <div key={item.label} style={{ ...box, padding: 14 }}>
-            <div style={{ color: T.textT, fontSize: 11, fontWeight: 700 }}>{item.label}</div>
-            <div style={{ color: item.color, fontSize: 23, fontWeight: 800, marginTop: 5 }}>{item.value}</div>
-          </div>)}
-        </div>
-        <div style={{ ...box, marginTop: 10, padding: 16 }}>
-          <div style={{ fontSize: 13, color: T.text, fontWeight: 800, marginBottom: 3 }}>Entregas concluídas ao longo do tempo</div>
-          <div style={{ fontSize: 11, color: T.textT }}>Atividades registradas nas Sprints e ideias</div>
-          <BarChart events={events.filter(event => /conclu/i.test(event.summary))} days={period} color="#299D78" now={now} />
-        </div>
+              {activeSprint.objective && <div style={{ color: T.textS, fontSize: 12.5, lineHeight: 1.5, marginTop: 9 }}>{activeSprint.objective}</div>}
+            </div>
+            <button onClick={() => navigateToSprint(activeSprint)} style={button(true)}>Abrir Sprint</button>
+          </div>
+          <div style={{ marginTop: 17 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, color: T.textS, fontSize: 11.5, marginBottom: 6 }}>
+              <span>Progresso das tarefas</span><b>{activeSprintProgress}%</b>
+            </div>
+            <Progress value={activeSprintProgress} color={brand} />
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 13, color: T.textT, fontSize: 11.5 }}>
+            <span>{activeSprintTasks.filter(task => task.status === 'pendente').length} pendentes</span>
+            <span>·</span>
+            <span>{activeSprintTasks.filter(task => task.status === 'em_andamento').length} em andamento</span>
+            <span>·</span>
+            <span>{activeSprintTasks.filter(task => task.status === 'concluida').length} concluídas</span>
+          </div>
+        </> : <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
+          <div>
+            <div style={{ color: T.text, fontSize: 15, fontWeight: 750 }}>Nenhuma Sprint em andamento</div>
+            <div style={{ color: T.textT, fontSize: 12, marginTop: 4 }}>
+              {plannedSprints.length ? `${plannedSprints.length} Sprint(s) aguardando início.` : 'Planeje uma Sprint para começar.'}
+            </div>
+          </div>
+          <button onClick={() => navigateToSprint()} style={button(false)}>Ver Sprints</button>
+        </div>}
       </section>
 
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${isMobile ? 1 : 2}, minmax(0, 1fr))`, gap: 12 }}>
-        <section style={{ ...box, padding: 16 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: T.text, marginBottom: 4 }}>Atividades recentes</div>
-          {renderEventList(latestEvents)}
-        </section>
-        <section style={{ ...box, padding: 16 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: T.text, marginBottom: 4 }}>Registro compartilhado</div>
-          <p style={{ color: T.textT, fontSize: 12, lineHeight: 1.55, margin: '6px 0 12px' }}>
-            Sprints e tarefas têm registros próprios, independentes do quadro KanBan. O quadro continua disponível separadamente para controle interno.
-          </p>
-          {data.profiles.some(profile => profile.id === 'integrante_2' && profile.name === 'Integrante 2') && (
-            <div style={{ borderRadius: 11, padding: 11, background: T.page, color: T.textS, fontSize: 11.5 }}>
-              O segundo perfil ainda precisa ser identificado e configurado.
-            </div>
-          )}
-        </section>
+        <button onClick={() => setPage('ideias')} style={{ ...box, padding: 15, textAlign: 'left', cursor: 'pointer', color: T.text, fontFamily: 'var(--font-body)' }}>
+          <div style={{ color: T.textT, fontSize: 11, fontWeight: 700 }}>Ideias aguardando avaliação</div>
+          <div style={{ color: brand, fontSize: 23, fontWeight: 800, marginTop: 4 }}>{pendingIdeas}</div>
+          <div style={{ color: T.textT, fontSize: 11 }}>Abrir banco de ideias</div>
+        </button>
+        <button onClick={() => navigateToSprint()} style={{ ...box, padding: 15, textAlign: 'left', cursor: 'pointer', color: T.text, fontFamily: 'var(--font-body)' }}>
+          <div style={{ color: T.textT, fontSize: 11, fontWeight: 700 }}>Sprints planejadas</div>
+          <div style={{ color: brand, fontSize: 23, fontWeight: 800, marginTop: 4 }}>{plannedSprints.length}</div>
+          <div style={{ color: T.textT, fontSize: 11 }}>Ver planejamento</div>
+        </button>
       </div>
+
+      <details style={{ ...box, padding: 15 }}>
+        <summary style={{ color: T.text, fontSize: 13, fontWeight: 750, cursor: 'pointer' }}>Perfis da equipe</summary>
+        <div style={{ display: 'grid', gap: 10, marginTop: 13 }}>
+          {profileRows.map(profile => {
+            const editable = profileEditing === profile.id;
+            return <article key={profile.id} style={{ paddingTop: 11, borderTop: `1px solid ${border}` }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ width: 34, height: 34, borderRadius: 11, display: 'grid', placeItems: 'center', background: T.blueGl || 'rgba(52,120,200,.11)', color: brand, fontSize: 11, fontWeight: 800 }}>{initials(profile.name)}</div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ color: T.text, fontSize: 12.5, fontWeight: 750 }}>{profile.name}</div>
+                  <div style={{ color: T.textT, fontSize: 11 }}>{profile.area || 'Área não definida'}</div>
+                </div>
+                <button onClick={() => editable ? setProfileEditing(null) : editProfile(profile)} style={button(false)}>{editable ? 'Cancelar' : 'Editar'}</button>
+              </div>
+              {editable ? <form onSubmit={saveProfile} style={{ display: 'grid', gap: 9, marginTop: 12 }}>
+                <label style={fieldLabel}>Nome<input style={inputStyle} value={profileForm.name} onChange={event => setProfileForm({ ...profileForm, name: event.target.value })} /></label>
+                <label style={fieldLabel}>Área<input style={inputStyle} value={profileForm.area} onChange={event => setProfileForm({ ...profileForm, area: event.target.value })} /></label>
+                <label style={fieldLabel}>Atividade atual<input style={inputStyle} value={profileForm.current_activity} onChange={event => setProfileForm({ ...profileForm, current_activity: event.target.value })} /></label>
+                <label style={fieldLabel}>Próximo foco<input style={inputStyle} value={profileForm.next_focus} onChange={event => setProfileForm({ ...profileForm, next_focus: event.target.value })} /></label>
+                <button disabled={saving} style={button(true)}>Salvar informações</button>
+              </form> : <div style={{ color: T.textT, fontSize: 11, margin: '7px 0 0 44px' }}>
+                {profile.current_activity || profile.next_focus
+                  ? `${profile.current_activity || 'Sem atividade atual'} · Próximo foco: ${profile.next_focus || 'não definido'}`
+                  : 'Perfil ainda não configurado.'}
+              </div>}
+            </article>;
+          })}
+        </div>
+      </details>
     </div>
   );
 

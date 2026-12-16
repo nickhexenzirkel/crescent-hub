@@ -1087,7 +1087,7 @@ export default function CrescentHub() {
       <style>{FONTS}</style>
       <style>{`body.uw-active .floating-theme-btn{display:none!important}`}</style>
       <div style={{minHeight:'100vh',background:T.page,color:T.text,fontFamily:'var(--font-body)',position:'relative'}}>
-        {screen !== 'email' && <LavaLamp/>}
+        {screen !== 'email' && screen !== 'desenvolvimento' && <LavaLamp/>}
         <EfeitoSazonal screen={screen}/>
         <div style={{position:'relative',zIndex:1,minHeight:'100vh'}}>
           {screen==='landing'     && <LandingPage    onStart={()=>navPush('login')} onGuest={handleGuestLogin}/>}
@@ -1196,14 +1196,14 @@ export default function CrescentHub() {
         {/* ── Assistente UNIKO — posição contextual; ancorado no destaque da tela inicial ── */}
         {/* Some dentro do Uniko Fit e do Uniko Safer (pedido explícito — layout próprio, sem espaço pro robô). */}
         {/* Também some no módulo 7 Benefícios: lá só o assistente virtual da própria 7 Benefícios deve aparecer (pedido explícito). */}
-        {screen!=='uniko-fit' && screen!=='uniko-safer' && screen!=='uniko-security' && screen!=='uniko-call' && screen!=='7-beneficios' && !(isMobile && screen==='alexa') && <AssistenteGlobal authUser={authUser} notif={lembreteNotif} onDismissNotif={dismissNotif} onDragStateChange={setAssistantDragging} inPortal={screen==='colaborador'} inHome={screen==='modules'} />}
+        {screen!=='desenvolvimento' && screen!=='uniko-fit' && screen!=='uniko-safer' && screen!=='uniko-security' && screen!=='uniko-call' && screen!=='7-beneficios' && !(isMobile && screen==='alexa') && <AssistenteGlobal authUser={authUser} notif={lembreteNotif} onDismissNotif={dismissNotif} onDragStateChange={setAssistantDragging} inPortal={screen==='colaborador'} inHome={screen==='modules'} />}
 
         {/* ── Tarefas de hoje fixadas (alfinete no widget do menu) — flutua em qualquer tela ── */}
-        {authUser && <TarefasFixas authUser={authUser} />}
+        {screen !== 'desenvolvimento' && authUser && <TarefasFixas authUser={authUser} />}
 
         {/* ── Capture o Uniko — widget GLOBAL (aparece em qualquer tela, com som) ── */}
-        {authUser && captureCfg && <CaptureUnikoWidget cfg={captureCfg} inPortal={screen==='colaborador'} />}
-        {authUser && captureNumeroCfg && <CaptureNumeroWidget cfg={captureNumeroCfg} inPortal={screen==='colaborador'} />}
+        {screen !== 'desenvolvimento' && authUser && captureCfg && <CaptureUnikoWidget cfg={captureCfg} inPortal={screen==='colaborador'} />}
+        {screen !== 'desenvolvimento' && authUser && captureNumeroCfg && <CaptureNumeroWidget cfg={captureNumeroCfg} inPortal={screen==='colaborador'} />}
 
         {authUser && notificationSettingsOpen && (
           <NotificationSettingsModal authUser={authUser} emailNotificationStatus={emailNotificationStatus}
