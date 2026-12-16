@@ -1,4 +1,4 @@
--- Central Desenvolvimento: ideias, sprints e eventos vinculados ao KanBan existente.
+-- Central Desenvolvimento: ideias, sprints e tarefas independentes do KanBan.
 -- Rodar no projeto Supabase PRINCIPAL depois de supabase_seguranca_auth_helper.sql
 -- e supabase_conexao_setorial_salas.sql.
 
@@ -169,6 +169,17 @@ create table if not exists public.development_sprint_cards (
   primary key (sprint_id, card_id)
 );
 
+create table if not exists public.development_sprint_tasks (
+  id uuid primary key default gen_random_uuid(),
+  sprint_id uuid not null references public.development_sprints(id) on delete cascade,
+  title text not null,
+  description text not null default '',
+  status text not null default 'pendente' check (status in ('pendente', 'em_andamento', 'concluida')),
+  created_by text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists public.development_profiles (
   id text primary key,
   name text not null,
@@ -203,6 +214,8 @@ create index if not exists development_sprints_status_idx
   on public.development_sprints (status, starts_on);
 create index if not exists development_sprint_cards_sprint_idx
   on public.development_sprint_cards (sprint_id);
+create index if not exists development_sprint_tasks_sprint_idx
+  on public.development_sprint_tasks (sprint_id, created_at);
 create index if not exists development_events_created_idx
   on public.development_events (created_at desc);
 
@@ -299,13 +312,10 @@ begin
   end if;
 
   if p_transfer_to is not null then
-    update public.development_sprint_cards sc
-       set sprint_id = p_transfer_to
-      from public.conexao_cards c
-      join public.conexao_lists l on l.id = c.list_id
-     where sc.sprint_id = p_sprint_id
-       and sc.card_id = c.id
-       and l.title not ilike '%conclu%';
+    update public.development_sprint_tasks
+       set sprint_id = p_transfer_to, updated_at = now()
+     where sprint_id = p_sprint_id
+       and status <> 'concluida';
   end if;
 
   update public.development_sprints
@@ -335,6 +345,7 @@ begin
     'development_idea_comments',
     'development_sprints',
     'development_sprint_cards',
+    'development_sprint_tasks',
     'development_profiles',
     'development_events'
   ] loop
@@ -352,6 +363,7 @@ do $$ begin
   begin execute 'alter publication supabase_realtime add table public.development_idea_comments'; exception when duplicate_object then null; end;
   begin execute 'alter publication supabase_realtime add table public.development_sprints'; exception when duplicate_object then null; end;
   begin execute 'alter publication supabase_realtime add table public.development_sprint_cards'; exception when duplicate_object then null; end;
+  begin execute 'alter publication supabase_realtime add table public.development_sprint_tasks'; exception when duplicate_object then null; end;
   begin execute 'alter publication supabase_realtime add table public.development_profiles'; exception when duplicate_object then null; end;
   begin execute 'alter publication supabase_realtime add table public.development_events'; exception when duplicate_object then null; end;
 end $$;

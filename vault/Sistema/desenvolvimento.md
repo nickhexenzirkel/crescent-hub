@@ -11,7 +11,11 @@ O módulo **Desenvolvimento** (`src/modules/desenvolvimento/`) reúne Painel, Ba
 
 - A entrada e a tela são liberadas somente para o CPF autorizado em `src/modules/desenvolvimento/access.js`. A migração `supabase_desenvolvimento.sql` aplica a mesma restrição via `current_cpf()` nas tabelas do módulo, na sala KanBan e no bucket privado de imagens.
 - **Aplicar no Supabase principal:** depois de `supabase_seguranca_auth_helper.sql` e `supabase_conexao_setorial_salas.sql`, rodar `supabase_desenvolvimento.sql`. A migração cria uma sala separada “Desenvolvimento” usando os componentes e as tabelas já existentes do KanBan; não altera a sala Financeiro.
-- Ideias, comentários, Sprints, vínculos de tarefas e eventos são persistidos no Supabase. O progresso das Sprints usa as tarefas reais do KanBan; não duplica cartões.
-- Gráficos e linha do tempo combinam eventos da central com o histórico já gravado nos cartões. O resumo “desde a última visita” usa `localStorage` do navegador.
+- Ideias, comentários, Sprints, tarefas próprias das Sprints e eventos são persistidos no Supabase. As tarefas são criadas e acompanhadas dentro de cada Sprint, sem vínculo com cartões do KanBan.
+- O progresso das Sprints usa os status das tarefas próprias (`pendente`, `em_andamento`, `concluida`). Alterações nas tarefas são registradas nas atividades da respectiva Sprint.
+- Gráficos e linha do tempo usam eventos da central, sem incorporar o histórico do KanBan pessoal. O resumo “desde a última visita” usa `localStorage` do navegador.
 - O perfil do segundo integrante começa como **Integrante 2** / **A definir** e pode ser configurado no Painel. O nome da segunda pessoa e sua autorização não foram presumidos; somente o CPF solicitado pode abrir a central.
-- O quadro no módulo é uma exibição embutida do `ConexaoSetorial`, preservando cartões, colunas, edição, movimentação e arquivamento. Filtros adicionais usam os vínculos de Sprint e responsáveis.
+- O quadro no módulo é uma exibição embutida do `ConexaoSetorial`, preservando cartões, colunas, edição, movimentação e arquivamento. Ele é independente das tarefas das Sprints.
+- O KanBan agrupa e ordena cartões por coluna com memoização, evitando refazer o trabalho em cada atualização visual de arraste.
+- `development_sprint_cards` é mantida na migração para preservar dados existentes, mas a interface não lê nem altera esses vínculos antigos. Tarefas antigas associadas pelo KanBan não são importadas automaticamente para a nova lista.
+- Depois de atualizar o front, rodar novamente `supabase_desenvolvimento.sql` no Supabase principal para criar a tabela `development_sprint_tasks` e atualizar a função de encerramento da Sprint.

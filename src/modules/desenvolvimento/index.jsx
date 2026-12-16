@@ -20,6 +20,7 @@ const STATUS_IDEIA = [
 ];
 const PRIORIDADES = [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta']];
 const STATUS_SPRINT = [['ativa', 'Em andamento'], ['planejada', 'Planejadas'], ['concluida', 'Concluídas']];
+const STATUS_TAREFA_SPRINT = [['pendente', 'Pendente'], ['em_andamento', 'Em andamento'], ['concluida', 'Concluída']];
 const MODULOS = [
   'Portal do Colaborador', 'Central Alexa', 'Oficina Uniko', 'KanBan', 'Prisma Store',
   'Ponto Eletrônico', 'Dashboard RH', 'Uniko FIT', 'Outro',
@@ -42,19 +43,7 @@ function Icon({ children, size = 18, strokeWidth = 1.8 }) {
 }
 
 function makeEvents(data) {
-  const rows = [...(data.events || [])];
-  for (const card of data.cards || []) {
-    for (const item of Array.isArray(card.history) ? card.history : []) {
-      rows.push({
-        id: `card:${card.id}:${item.id || item.at}`,
-        actor: item.who || card.created_by || 'Integrante',
-        summary: `${card.title}: ${item.text || 'atualizou a tarefa'}`,
-        created_at: item.at || card.updated_at || card.created_at,
-        entity_type: 'tarefa',
-      });
-    }
-  }
-  return rows
+  return [...(data.events || [])]
     .filter(row => row.created_at && row.actor && row.summary)
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 }
@@ -107,7 +96,7 @@ export default function Desenvolvimento({ onBack, authUser }) {
   const isMobile = useIsMobile();
   const [page, setPage] = useState('painel');
   const [data, setData] = useState({
-    room: null, lists: [], cards: [], ideas: [], comments: [], sprints: [], sprintCards: [], profiles: [], events: [],
+    room: null, ideas: [], comments: [], sprints: [], sprintTasks: [], profiles: [], events: [],
   });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -129,6 +118,7 @@ export default function Desenvolvimento({ onBack, authUser }) {
   const [retrospective, setRetrospective] = useState('');
   const [finishSprintId, setFinishSprintId] = useState(null);
   const [transferSprintId, setTransferSprintId] = useState('');
+  const [sprintTaskForm, setSprintTaskForm] = useState({ title: '', description: '' });
   const [profileEditing, setProfileEditing] = useState(null);
   const [profileForm, setProfileForm] = useState({ name: '', area: '', current_activity: '', next_focus: '' });
   const [saving, setSaving] = useState(false);
@@ -143,42 +133,24 @@ export default function Desenvolvimento({ onBack, authUser }) {
       .from('conexao_rooms').select('id,name,color').eq('name', 'Desenvolvimento').maybeSingle();
     if (roomError) throw roomError;
 
-    const [ideasResult, commentsResult, sprintsResult, profilesResult, eventsResult] = await Promise.all([
+    const [ideasResult, commentsResult, sprintsResult, profilesResult, eventsResult, sprintTasksResult] = await Promise.all([
       supabase.from('development_ideas').select('*').order('created_at', { ascending: false }),
       supabase.from('development_idea_comments').select('*').order('created_at', { ascending: false }),
       supabase.from('development_sprints').select('*').order('created_at', { ascending: false }),
       supabase.from('development_profiles').select('*').order('id'),
       supabase.from('development_events').select('*').order('created_at', { ascending: false }).limit(200),
+      supabase.from('development_sprint_tasks').select('*').order('created_at', { ascending: true }),
     ]);
-    for (const result of [ideasResult, commentsResult, sprintsResult, profilesResult, eventsResult]) {
+    for (const result of [ideasResult, commentsResult, sprintsResult, profilesResult, eventsResult, sprintTasksResult]) {
       if (result.error) throw result.error;
     }
 
-    let lists = [];
-    let cards = [];
-    if (room?.id) {
-      const { data: listRows, error: listsError } = await supabase.from('conexao_lists')
-        .select('*').eq('room_id', room.id).order('position', { ascending: true });
-      if (listsError) throw listsError;
-      lists = listRows || [];
-      if (lists.length) {
-        const { data: cardRows, error: cardsError } = await supabase.from('conexao_cards')
-          .select('*').in('list_id', lists.map(list => list.id)).order('position', { ascending: true });
-        if (cardsError) throw cardsError;
-        cards = cardRows || [];
-      }
-    }
-    const { data: links, error: linksError } = await supabase.from('development_sprint_cards').select('*');
-    if (linksError) throw linksError;
-    const cardIds = new Set(cards.map(card => card.id));
     const loaded = {
       room,
-      lists,
-      cards,
       ideas: ideasResult.data || [],
       comments: commentsResult.data || [],
       sprints: sprintsResult.data || [],
-      sprintCards: (links || []).filter(link => cardIds.has(link.card_id)),
+      sprintTasks: sprintTasksResult.data || [],
       profiles: profilesResult.data || [],
       events: eventsResult.data || [],
     };
@@ -214,10 +186,8 @@ export default function Desenvolvimento({ onBack, authUser }) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'development_ideas' }, loadSafely)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'development_idea_comments' }, loadSafely)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'development_sprints' }, loadSafely)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'development_sprint_cards' }, loadSafely)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'development_sprint_tasks' }, loadSafely)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'development_events' }, loadSafely)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conexao_cards' }, loadSafely)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conexao_lists' }, loadSafely)
       .subscribe();
     const poll = window.setInterval(loadSafely, 30000);
     return () => {
@@ -243,25 +213,24 @@ export default function Desenvolvimento({ onBack, authUser }) {
     return events.filter(event => new Date(event.created_at).getTime() >= since);
   }, [events, now, period]);
   const activeSprint = data.sprints.find(sprint => sprint.status === 'ativa') || null;
-  const linkedCards = useMemo(() => new Map(data.sprintCards.map(link => [link.card_id, link.sprint_id])), [data.sprintCards]);
-  const cardsById = useMemo(() => new Map(data.cards.map(card => [card.id, card])), [data.cards]);
-  const listsById = useMemo(() => new Map(data.lists.map(list => [list.id, list])), [data.lists]);
-  const cardProgress = (sprintId) => {
-    const rows = data.sprintCards.filter(link => link.sprint_id === sprintId);
-    if (!rows.length) return 0;
-    const completed = rows.filter(link => /conclu/i.test(listsById.get(cardsById.get(link.card_id)?.list_id)?.title || '')).length;
-    return Math.round(completed / rows.length * 100);
+  const sprintProgress = (sprintId) => {
+    const tasks = data.sprintTasks.filter(task => task.sprint_id === sprintId);
+    if (!tasks.length) return 0;
+    const completed = tasks.filter(task => task.status === 'concluida').length;
+    return Math.round(completed / tasks.length * 100);
   };
-  const activeSprintCards = activeSprint ? data.sprintCards.filter(link => link.sprint_id === activeSprint.id) : [];
-  const activeSprintProgress = activeSprint ? cardProgress(activeSprint.id) : 0;
-  const completedCards = data.cards.filter(card => /conclu/i.test(listsById.get(card.list_id)?.title || '') && !card.archived);
-  const inProgressCards = data.cards.filter(card => /andamento|em progresso|doing/i.test(listsById.get(card.list_id)?.title || '') && !card.archived);
-  const pendingRequests = data.cards.filter(card => !card.archived && /a fazer|backlog|to do/i.test(listsById.get(card.list_id)?.title || '')).length;
+  const activeSprintTasks = activeSprint ? data.sprintTasks.filter(task => task.sprint_id === activeSprint.id) : [];
+  const activeSprintProgress = activeSprint ? sprintProgress(activeSprint.id) : 0;
+  const completedSprintTasks = data.sprintTasks.filter(task => task.status === 'concluida');
+  const inProgressSprintTasks = data.sprintTasks.filter(task => task.status === 'em_andamento');
+  const pendingSprintTasks = data.sprintTasks.filter(task => task.status === 'pendente');
+  const plannedSprints = data.sprints.filter(sprint => sprint.status === 'planejada');
   const pendingIdeas = data.ideas.filter(idea => ['nova', 'em_avaliacao'].includes(idea.status)).length;
   const projectStats = [
-    { label: 'Tarefas concluídas', value: completedCards.length, color: '#299D78' },
+    { label: 'Tarefas concluídas nas Sprints', value: completedSprintTasks.length, color: '#299D78' },
+    { label: 'Tarefas em andamento nas Sprints', value: inProgressSprintTasks.length, color: brand },
+    { label: 'Tarefas pendentes nas Sprints', value: pendingSprintTasks.length, color: '#D99538' },
     { label: 'Ideias registradas', value: data.ideas.length, color: brand },
-    { label: 'Ideias planejadas', value: data.ideas.filter(idea => idea.kanban_card_id).length, color: '#8B6CCB' },
     { label: 'Sprints concluídas', value: data.sprints.filter(sprint => sprint.status === 'concluida').length, color: '#D99538' },
   ];
 
@@ -383,20 +352,37 @@ export default function Desenvolvimento({ onBack, authUser }) {
     setFinishSprintId(null);
     setTransferSprintId('');
     setSelectedSprintId(null);
-  }, 'Sprint encerrada. As tarefas continuam no KanBan.');
-  const toggleSprintTask = (sprint, card, checked) => run(async () => {
-    if (checked) {
-      const { error } = await supabase.from('development_sprint_cards')
-        .insert({ sprint_id: sprint.id, card_id: card.id, added_by: myName });
+  }, 'Sprint encerrada.');
+  const createSprintTask = (event, sprint) => {
+    event.preventDefault();
+    const title = sprintTaskForm.title.trim();
+    if (!title) return;
+    run(async () => {
+      const { error } = await supabase.from('development_sprint_tasks').insert({
+        sprint_id: sprint.id,
+        title,
+        description: sprintTaskForm.description.trim(),
+        created_by: myName,
+      });
       if (error) throw error;
-      await logEvent('vinculou tarefa', 'sprint', sprint.id, `Adicionou “${card.title}” à Sprint “${sprint.name}”`);
-    } else {
-      const { error } = await supabase.from('development_sprint_cards')
-        .delete().eq('sprint_id', sprint.id).eq('card_id', card.id);
+      await logEvent('criou tarefa', 'sprint', sprint.id, `Criou a tarefa “${title}” na Sprint “${sprint.name}”`);
+      setSprintTaskForm({ title: '', description: '' });
+    }, 'Tarefa criada na Sprint.');
+  };
+  const updateSprintTaskStatus = (task, sprint, status) => run(async () => {
+    const { error } = await supabase.from('development_sprint_tasks')
+      .update({ status, updated_at: new Date().toISOString() }).eq('id', task.id);
+    if (error) throw error;
+    await logEvent('atualizou tarefa', 'sprint', sprint.id, `Alterou “${task.title}” para ${labelOf(STATUS_TAREFA_SPRINT, status)}`);
+  }, 'Tarefa atualizada.');
+  const deleteSprintTask = (task, sprint) => {
+    if (!window.confirm(`Excluir a tarefa “${task.title}” desta Sprint?`)) return;
+    run(async () => {
+      const { error } = await supabase.from('development_sprint_tasks').delete().eq('id', task.id);
       if (error) throw error;
-      await logEvent('removeu tarefa', 'sprint', sprint.id, `Removeu “${card.title}” da Sprint “${sprint.name}”`);
-    }
-  }, checked ? 'Tarefa vinculada.' : 'Tarefa removida da Sprint.');
+      await logEvent('excluiu tarefa', 'sprint', sprint.id, `Excluiu a tarefa “${task.title}” da Sprint “${sprint.name}”`);
+    }, 'Tarefa removida da Sprint.');
+  };
   const editProfile = (profile) => {
     setProfileEditing(profile.id);
     setProfileForm({
@@ -424,7 +410,7 @@ export default function Desenvolvimento({ onBack, authUser }) {
   const filteredSprints = data.sprints.filter(sprint => sprint.status === sprintFilter);
   const selectedSprint = data.sprints.find(sprint => sprint.id === selectedSprintId) || null;
   const selectedSprintTasks = selectedSprint
-    ? data.sprintCards.filter(link => link.sprint_id === selectedSprint.id).map(link => cardsById.get(link.card_id)).filter(Boolean)
+    ? data.sprintTasks.filter(task => task.sprint_id === selectedSprint.id)
     : [];
   const sprintEvents = selectedSprint ? events.filter(event => event.entity_id === selectedSprint.id).slice(0, 30) : [];
   const availableTransfers = data.sprints.filter(sprint => sprint.status === 'planejada' && sprint.id !== finishSprintId);
@@ -472,9 +458,6 @@ export default function Desenvolvimento({ onBack, authUser }) {
 
   const renderPanel = () => (
     <div style={{ display: 'grid', gap: 18 }}>
-      {!data.room && !loadError && <div role="status" style={{ ...box, padding: 14, color: T.textS }}>
-        A sala de desenvolvimento ainda não está configurada. É necessário aplicar a migração <b>supabase_desenvolvimento.sql</b> no Supabase principal.
-      </div>}
       {changedSinceVisit.length > 0 && <section style={{ ...box, padding: '16px 18px', borderLeft: `4px solid ${brand}` }}>
         <div style={{ fontSize: 14, fontWeight: 800, color: T.text, marginBottom: 8 }}>O que mudou desde sua última visita?</div>
         {renderEventList(changedSinceVisit, 'Nenhuma novidade desde o último acesso.')}
@@ -483,17 +466,17 @@ export default function Desenvolvimento({ onBack, authUser }) {
         <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
           <div>
             <div style={{ fontSize: 17, fontWeight: 800, color: T.text }}>Resumo geral</div>
-            <div style={{ fontSize: 12, color: T.textT, marginTop: 3 }}>Uma visão compartilhada do trabalho, sem ranking de pessoas.</div>
+            <div style={{ fontSize: 12, color: T.textT, marginTop: 3 }}>Acompanhamento das Sprints, tarefas e ideias da equipe.</div>
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${isMobile ? 2 : 6}, minmax(0, 1fr))`, gap: 10 }}>
           {[
             { label: 'Sprint ativa', value: activeSprint?.name || 'Nenhuma', note: activeSprint ? `${activeSprintProgress}% concluída` : 'Ainda não iniciada', icon: NAV[2].icon },
-            { label: 'Progresso da Sprint', value: activeSprint ? `${activeSprintProgress}%` : '—', note: `${activeSprintCards.length} tarefas vinculadas`, icon: <><path d="M4 12h16" /><path d="m13 5 7 7-7 7" /></> },
-            { label: 'Tarefas concluídas', value: completedCards.length, note: 'No quadro Desenvolvimento', icon: <><path d="m5 12 4 4L19 6" /><circle cx="12" cy="12" r="9" /></> },
-            { label: 'Em andamento', value: inProgressCards.length, note: 'No quadro Desenvolvimento', icon: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></> },
+            { label: 'Tarefas na Sprint ativa', value: activeSprintTasks.length, note: `${plannedSprints.length} Sprints planejadas`, icon: <><path d="M4 19V5M4 19h17" /><path d="m7 15 4-4 3 2 6-7" /></> },
+            { label: 'Tarefas concluídas', value: completedSprintTasks.length, note: 'Nas Sprints', icon: <><path d="m5 12 4 4L19 6" /><circle cx="12" cy="12" r="9" /></> },
+            { label: 'Tarefas em andamento', value: inProgressSprintTasks.length, note: 'Nas Sprints', icon: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></> },
             { label: 'Ideias aguardando avaliação', value: pendingIdeas, note: 'Novas ou em avaliação', icon: NAV[1].icon },
-            { label: 'Solicitações pendentes', value: pendingRequests, note: 'Tarefas na coluna A Fazer', icon: <><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></> },
+            { label: 'Tarefas pendentes', value: pendingSprintTasks.length, note: 'Nas Sprints', icon: <><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></> },
           ].map((item, index) => <div key={item.label} style={{ ...box, padding: 14, minWidth: 0, gridColumn: isMobile && index === 0 ? 'span 2' : undefined }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, color: brand }}>
               <span style={{ fontSize: 10.5, fontWeight: 800, lineHeight: 1.4, color: T.textT, textTransform: 'uppercase', letterSpacing: '.04em' }}>{item.label}</span>
@@ -526,9 +509,7 @@ export default function Desenvolvimento({ onBack, authUser }) {
             { id: 'integrante_2', name: 'Integrante 2', area: 'A definir' },
           ]).map(profile => {
             const personEvents = eventsInPeriod.filter(event => norm(event.actor) === norm(profile.name));
-            const personCards = data.cards.filter(card =>
-              (norm(card.created_by) === norm(profile.name) || (card.assignees || []).some(name => norm(name) === norm(profile.name)))
-              && /conclu/i.test(listsById.get(card.list_id)?.title || ''));
+            const personTasks = data.sprintTasks.filter(task => norm(task.created_by) === norm(profile.name));
             const weekly = (personEvents.length / Math.max(1, period / 7)).toFixed(1);
             const last = personEvents[0];
             const editable = profileEditing === profile.id;
@@ -552,7 +533,7 @@ export default function Desenvolvimento({ onBack, authUser }) {
                   {[
                     ['Atividades no período', personEvents.length],
                     ['Média semanal', `${weekly}`],
-                    ['Tarefas concluídas', personCards.length],
+                    ['Tarefas criadas', personTasks.length],
                   ].map(([label, value]) => <div key={label} style={{ padding: 9, borderRadius: 11, background: T.page }}>
                     <div style={{ color: T.textT, fontSize: 9.5, fontWeight: 700 }}>{label}</div>
                     <div style={{ color: T.text, fontWeight: 800, fontSize: 17, marginTop: 3 }}>{value}</div>
@@ -573,7 +554,7 @@ export default function Desenvolvimento({ onBack, authUser }) {
 
       <section>
         <div style={{ fontSize: 17, fontWeight: 800, color: T.text, marginBottom: 10 }}>Evolução do projeto</div>
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${isMobile ? 2 : 4}, minmax(0, 1fr))`, gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${isMobile ? 2 : 5}, minmax(0, 1fr))`, gap: 10 }}>
           {projectStats.map(item => <div key={item.label} style={{ ...box, padding: 14 }}>
             <div style={{ color: T.textT, fontSize: 11, fontWeight: 700 }}>{item.label}</div>
             <div style={{ color: item.color, fontSize: 23, fontWeight: 800, marginTop: 5 }}>{item.value}</div>
@@ -581,7 +562,7 @@ export default function Desenvolvimento({ onBack, authUser }) {
         </div>
         <div style={{ ...box, marginTop: 10, padding: 16 }}>
           <div style={{ fontSize: 13, color: T.text, fontWeight: 800, marginBottom: 3 }}>Entregas concluídas ao longo do tempo</div>
-          <div style={{ fontSize: 11, color: T.textT }}>Eventos registrados nas tarefas do KanBan</div>
+          <div style={{ fontSize: 11, color: T.textT }}>Atividades registradas nas Sprints e ideias</div>
           <BarChart events={events.filter(event => /conclu/i.test(event.summary))} days={period} color="#299D78" now={now} />
         </div>
       </section>
@@ -594,7 +575,7 @@ export default function Desenvolvimento({ onBack, authUser }) {
         <section style={{ ...box, padding: 16 }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: T.text, marginBottom: 4 }}>Registro compartilhado</div>
           <p style={{ color: T.textT, fontSize: 12, lineHeight: 1.55, margin: '6px 0 12px' }}>
-            Ideias e Sprints ficam salvas no Supabase. O histórico de tarefas vem do KanBan existente. As atualizações exibidas são registros de atividade, não uma avaliação de desempenho.
+            Sprints e tarefas têm registros próprios, independentes do quadro KanBan. O quadro continua disponível separadamente para controle interno.
           </p>
           {data.profiles.some(profile => profile.id === 'integrante_2' && profile.name === 'Integrante 2') && (
             <div style={{ borderRadius: 11, padding: 11, background: T.page, color: T.textS, fontSize: 11.5 }}>
@@ -686,12 +667,13 @@ export default function Desenvolvimento({ onBack, authUser }) {
 
   const renderSprintDetail = () => {
     if (!selectedSprint) return null;
-    const progress = cardProgress(selectedSprint.id);
+    const progress = sprintProgress(selectedSprint.id);
+    const completedSprintTasks = selectedSprintTasks.filter(task => task.status === 'concluida').length;
     return <div style={{ display: 'grid', gap: 12 }}>
       <section style={{ ...box, padding: 18 }}>
         <div style={{ display: 'flex', alignItems: 'start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <div>
-            <button onClick={() => setSelectedSprintId(null)} style={{ ...button(false), marginBottom: 9 }}>← Todas as Sprints</button>
+            <button onClick={() => { setSelectedSprintId(null); setSprintTaskForm({ title: '', description: '' }); }} style={{ ...button(false), marginBottom: 9 }}>← Todas as Sprints</button>
             <div style={{ color: T.text, fontSize: 20, fontWeight: 800 }}>{selectedSprint.name}</div>
             <div style={{ color: T.textT, fontSize: 12, marginTop: 4 }}>{asDate(selectedSprint.starts_on)} – {asDate(selectedSprint.ends_on)} · {labelOf(STATUS_SPRINT, selectedSprint.status)}</div>
           </div>
@@ -703,7 +685,7 @@ export default function Desenvolvimento({ onBack, authUser }) {
         </div>
         <div style={{ marginTop: 15 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', color: T.textS, fontSize: 11.5, marginBottom: 6 }}>
-            <span>Progresso automático · {selectedSprintTasks.filter(card => /conclu/i.test(listsById.get(card.list_id)?.title || '')).length} de {selectedSprintTasks.length} tarefas</span><b>{progress}%</b>
+            <span>Progresso · {completedSprintTasks} de {selectedSprintTasks.length} tarefas concluídas</span><b>{progress}%</b>
           </div>
           <Progress value={progress} />
         </div>
@@ -719,25 +701,37 @@ export default function Desenvolvimento({ onBack, authUser }) {
         <div style={{ color: T.textS, fontSize: 13, lineHeight: 1.6 }}>{selectedSprint.objective || 'Objetivo ainda não informado.'}</div>
         <div style={{ display: 'flex', gap: 8, marginTop: 15, flexWrap: 'wrap' }}>
           <span style={{ ...pill(brand), background: T.blueGl || 'rgba(52,120,200,.1)' }}>{selectedSprintTasks.length} tarefas</span>
-          <span style={{ ...pill('#299D78'), background: 'rgba(41,157,120,.1)' }}>{selectedSprintTasks.reduce((count, card) => count + (card.assignees || []).length, 0)} vínculos de responsáveis</span>
+          <span style={{ ...pill('#299D78'), background: 'rgba(41,157,120,.1)' }}>{completedSprintTasks} concluídas</span>
         </div>
       </section>}
       {sprintSection === 'tarefas' && <section style={{ ...box, padding: 18 }}>
-        <div style={{ fontSize: 14, fontWeight: 800, color: T.text, marginBottom: 10 }}>Tarefas do KanBan</div>
-        {data.cards.filter(card => !card.archived).map(card => {
-          const attachedSprint = linkedCards.get(card.id);
-          const checked = attachedSprint === selectedSprint.id;
-          const assignedElsewhere = attachedSprint && !checked;
-          const column = listsById.get(card.list_id)?.title || 'Coluna';
-          return <label key={card.id} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '10px 0', borderTop: `1px solid ${border}`, opacity: assignedElsewhere ? 0.55 : 1 }}>
-            <input type="checkbox" checked={checked} disabled={saving || !!assignedElsewhere || selectedSprint.status === 'concluida'} onChange={e => toggleSprintTask(selectedSprint, card, e.target.checked)} />
-            <span style={{ flex: 1, color: T.text, fontSize: 12.5 }}>{card.title}</span>
-            <span style={{ color: T.textT, fontSize: 10.5 }}>{column}</span>
-            {(card.assignees || []).map(person => <span key={person} style={{ ...pill(brand), background: T.blueGl || 'rgba(52,120,200,.1)' }}>{person}</span>)}
-            {assignedElsewhere && <span style={{ color: T.textT, fontSize: 10 }}>Em outra Sprint</span>}
-          </label>;
-        })}
-        {!data.cards.length && <div style={{ color: T.textT, fontSize: 12.5 }}>O KanBan ainda não tem tarefas para vincular.</div>}
+        <div style={{ fontSize: 14, fontWeight: 800, color: T.text, marginBottom: 10 }}>Tarefas desta Sprint</div>
+        {selectedSprint.status !== 'concluida' && <form onSubmit={event => createSprintTask(event, selectedSprint)} style={{ display: 'grid', gap: 8, marginBottom: 14 }}>
+          <input required disabled={saving} maxLength={160} aria-label="Título da tarefa" style={inputStyle} value={sprintTaskForm.title}
+            onChange={event => setSprintTaskForm({ ...sprintTaskForm, title: event.target.value })} placeholder="Nome da tarefa" />
+          <textarea disabled={saving} maxLength={2000} aria-label="Descrição da tarefa" rows={2} style={{ ...inputStyle, resize: 'vertical' }}
+            value={sprintTaskForm.description}
+            onChange={event => setSprintTaskForm({ ...sprintTaskForm, description: event.target.value })} placeholder="Descrição (opcional)" />
+          <button type="submit" disabled={saving || !sprintTaskForm.title.trim()} style={{ ...button(true), justifySelf: 'start' }}>Adicionar tarefa</button>
+        </form>}
+        {selectedSprintTasks.length ? selectedSprintTasks.map(task => <article key={task.id} style={{
+          display: 'flex', alignItems: 'center', gap: 10, padding: '11px 0', borderTop: `1px solid ${border}`,
+        }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ color: T.text, fontSize: 12.5, fontWeight: 700 }}>{task.title}</div>
+            {task.description && <div style={{ color: T.textT, fontSize: 11.5, marginTop: 3, whiteSpace: 'pre-wrap' }}>{task.description}</div>}
+          </div>
+          <select aria-label={`Status da tarefa ${task.title}`} value={task.status}
+            disabled={saving || selectedSprint.status === 'concluida'}
+            onChange={event => updateSprintTaskStatus(task, selectedSprint, event.target.value)}
+            style={{ ...inputStyle, width: 'auto', minWidth: 125, padding: '7px 8px' }}>
+            {STATUS_TAREFA_SPRINT.map(([status, label]) => <option key={status} value={status}>{label}</option>)}
+          </select>
+          {selectedSprint.status !== 'concluida' && <button type="button" disabled={saving} onClick={() => deleteSprintTask(task, selectedSprint)}
+            aria-label={`Excluir tarefa ${task.title}`} style={{ ...button(false), color: '#B54745', padding: '7px 9px' }}>Excluir</button>}
+        </article>) : <div style={{ color: T.textT, fontSize: 12.5 }}>
+          {selectedSprint.status === 'concluida' ? 'Não há tarefas registradas nesta Sprint.' : 'Ainda não há tarefas nesta Sprint. Crie uma tarefa acima.'}
+        </div>}
       </section>}
       {sprintSection === 'atividades' && <section style={{ ...box, padding: 18 }}>
         <div style={{ fontSize: 14, fontWeight: 800, color: T.text, marginBottom: 5 }}>Atividades desta Sprint</div>
@@ -758,7 +752,7 @@ export default function Desenvolvimento({ onBack, authUser }) {
         <div style={{ ...box, padding: 18, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <div>
             <div style={{ color: T.text, fontSize: 18, fontWeight: 800 }}>Sprints</div>
-            <div style={{ color: T.textT, fontSize: 12, marginTop: 4 }}>Planeje períodos de trabalho usando tarefas do KanBan, sem duplicá-las.</div>
+            <div style={{ color: T.textT, fontSize: 12, marginTop: 4 }}>Planeje e acompanhe tarefas independentes do KanBan.</div>
           </div>
           <button onClick={() => openSprintForm()} style={button(true)}><Icon size={15}><path d="M12 5v14M5 12h14" /></Icon> Planejar Sprint</button>
         </div>
@@ -770,9 +764,9 @@ export default function Desenvolvimento({ onBack, authUser }) {
         </div>
         {filteredSprints.length ? <div style={{ display: 'grid', gridTemplateColumns: `repeat(${isMobile ? 1 : 2}, minmax(0, 1fr))`, gap: 11 }}>
           {filteredSprints.map(sprint => {
-            const taskCount = data.sprintCards.filter(link => link.sprint_id === sprint.id).length;
-            const progress = cardProgress(sprint.id);
-            return <button key={sprint.id} onClick={() => { setSelectedSprintId(sprint.id); setSprintSection('resumo'); setRetrospective(''); }} style={{
+            const taskCount = data.sprintTasks.filter(task => task.sprint_id === sprint.id).length;
+            const progress = sprintProgress(sprint.id);
+            return <button key={sprint.id} onClick={() => { setSelectedSprintId(sprint.id); setSprintSection('resumo'); setRetrospective(''); setSprintTaskForm({ title: '', description: '' }); }} style={{
               ...box, padding: 17, textAlign: 'left', cursor: 'pointer', color: T.text, fontFamily: 'var(--font-body)',
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
@@ -805,7 +799,7 @@ export default function Desenvolvimento({ onBack, authUser }) {
         <label style={fieldLabel}>Início<input type="date" style={inputStyle} value={sprintForm.starts_on} onChange={e => setSprintForm({ ...sprintForm, starts_on: e.target.value })} /></label>
         <label style={fieldLabel}>Término<input type="date" min={sprintForm.starts_on || undefined} style={inputStyle} value={sprintForm.ends_on} onChange={e => setSprintForm({ ...sprintForm, ends_on: e.target.value })} /></label>
       </div>
-      <div style={{ color: T.textT, fontSize: 11.5 }}>As tarefas serão associadas a partir do KanBan. Nenhuma tarefa será duplicada.</div>
+      <div style={{ color: T.textT, fontSize: 11.5 }}>As tarefas desta Sprint são independentes do KanBan.</div>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'end' }}>
         <button type="button" onClick={() => setSprintFormOpen(false)} style={button(false)}>Cancelar</button>
         <button disabled={saving} style={button(true)}>Salvar</button>
@@ -818,10 +812,10 @@ export default function Desenvolvimento({ onBack, authUser }) {
   }}>
     <div style={{ ...box, width: 480, maxWidth: '100%', padding: 20 }}>
       <div style={{ fontSize: 17, color: T.text, fontWeight: 800 }}>Encerrar Sprint</div>
-      <p style={{ color: T.textS, fontSize: 12.5, lineHeight: 1.55 }}>As tarefas não concluídas permanecem no KanBan. Se quiser, transfira-as para uma Sprint planejada.</p>
+      <p style={{ color: T.textS, fontSize: 12.5, lineHeight: 1.55 }}>As tarefas não concluídas ficam nesta Sprint, a menos que você as transfira para outra planejada.</p>
       <label style={fieldLabel}>Sprint futura (opcional)
         <select style={inputStyle} value={transferSprintId} onChange={e => setTransferSprintId(e.target.value)}>
-          <option value="">Manter no histórico desta Sprint</option>
+          <option value="">Manter nesta Sprint</option>
           {availableTransfers.map(sprint => <option key={sprint.id} value={sprint.id}>{sprint.name}</option>)}
         </select>
       </label>
@@ -844,8 +838,6 @@ export default function Desenvolvimento({ onBack, authUser }) {
         developmentMode
         disableSharing
         onBack={() => setPage('painel')}
-        developmentSprints={data.sprints}
-        developmentSprintAssignments={Object.fromEntries(linkedCards)}
       />}
     </div>;
   };

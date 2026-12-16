@@ -4,7 +4,7 @@
 // realtime), com arrastar-e-soltar, prazos, responsáveis, etiquetas, checklists,
 // comentários e notificação desktop + som. Estética Uniko (rosa/roxo). Admin-only
 // (o gate fica no App.jsx). Precisa rodar supabase_conexao_setorial_trello.sql.
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { T } from '../../contexts/theme';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { SERVER_URL, supabase as sb, getAuthUser, fetchPhotoByName } from '../../contexts/user';
@@ -17,6 +17,7 @@ import { sendListShare, fetchListShare, respondListShare, fetchMyAcceptedShares,
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 const UNIKO_GRAD = 'linear-gradient(135deg,#E0559A 0%,#A24CE0 100%)';
+const EMPTY_ITEMS = [];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const uid = () => (crypto?.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
@@ -170,7 +171,7 @@ const Ic = ({ n, size = 16, sw = 2, style }) => (
 // ─── Componente ───────────────────────────────────────────────────────────────
 export default function ConexaoSetorial({
   onBack, authUser, initialTab, embedded = false, developmentMode = false,
-  disableSharing = false, developmentSprints = [], developmentSprintAssignments = {},
+  disableSharing = false,
 }) {
   const isMobile = useIsMobile();
   const me = authUser?.name || getAuthUser()?.name || 'Colaborador';
@@ -273,7 +274,6 @@ export default function ConexaoSetorial({
   const [filterText, setFilterText] = useState('');
   const [filterCreator, setFilterCreator] = useState(null);
   const [filterAssignee, setFilterAssignee] = useState(null);
-  const [developmentSprintFilter, setDevelopmentSprintFilter] = useState('');
   const [showArchived, setShowArchived] = useState(false);
 
   // notificações
@@ -697,25 +697,53 @@ export default function ConexaoSetorial({
   };
 
   // ── Filtro ──────────────────────────────────────────────────
-  const passesFilter = (c) => {
+  const passesFilter = useCallback((c) => {
     if (c.archived) return false;   // arquivados não aparecem no quadro
     if (filterText && !(`${c.title} ${c.description}`.toLowerCase().includes(filterText.toLowerCase()))) return false;
     if (filterCreator && c.created_by !== filterCreator) return false;
     if (developmentMode && filterAssignee && !(c.assignees || []).includes(filterAssignee)) return false;
-    if (developmentMode && developmentSprintFilter === 'none' && developmentSprintAssignments[c.id]) return false;
-    if (developmentMode && developmentSprintFilter && developmentSprintFilter !== 'none'
-      && developmentSprintAssignments[c.id] !== developmentSprintFilter) return false;
     return true;
-  };
-  const filterActive = filterText || filterCreator || (developmentMode && (filterAssignee || developmentSprintFilter));
+  }, [developmentMode, filterAssignee, filterCreator, filterText]);
+  const filterActive = filterText || filterCreator || (developmentMode && filterAssignee);
   // Modo convidado: só as colunas liberadas (e os cards delas) existem pra
   // tela — nada de "esconder com CSS", as outras colunas nem entram nesses
   // arrays, então não vazam em busca, "mover para", arquivados etc.
-  const visibleLists = guestListIds ? lists.filter(l => guestListIds.includes(l.id)) : lists;
-  const visibleCards = guestListIds ? cards.filter(c => guestListIds.includes(c.list_id)) : cards;
-  const creators = [...new Set(visibleCards.filter(c => !c.archived).map(c => c.created_by).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const responsibles = [...new Set(visibleCards.filter(c => !c.archived).flatMap(c => c.assignees || []))].sort((a, b) => a.localeCompare(b));
-  const archivedCards = visibleCards.filter(c => c.archived).sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+  const visibleLists = useMemo(
+    () => guestListIds ? lists.filter(l => guestListIds.includes(l.id)) : lists,
+    [guestListIds, lists],
+  );
+  const visibleCards = useMemo(
+    () => guestListIds ? cards.filter(c => guestListIds.includes(c.list_id)) : cards,
+    [cards, guestListIds],
+  );
+  const creators = useMemo(
+    () => [...new Set(visibleCards.filter(c => !c.archived).map(c => c.created_by).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b)),
+    [visibleCards],
+  );
+  const responsibles = useMemo(
+    () => [...new Set(visibleCards.filter(c => !c.archived).flatMap(c => c.assignees || []))]
+      .sort((a, b) => a.localeCompare(b)),
+    [visibleCards],
+  );
+  const archivedCards = useMemo(
+    () => visibleCards.filter(c => c.archived)
+      .sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || '')),
+    [visibleCards],
+  );
+  const filteredCardsByList = useMemo(() => {
+    const grouped = new Map();
+    for (const card of visibleCards) {
+      if (!passesFilter(card)) continue;
+      const listCards = grouped.get(card.list_id);
+      if (listCards) listCards.push(card);
+      else grouped.set(card.list_id, [card]);
+    }
+    for (const listCards of grouped.values()) {
+      listCards.sort((a, b) => a.position - b.position);
+    }
+    return grouped;
+  }, [passesFilter, visibleCards]);
   const archivedCount = archivedCards.length;
 
   const toggleNotif = async () => {
@@ -832,14 +860,8 @@ export default function ConexaoSetorial({
               <option value="">Todos os responsáveis</option>
               {responsibles.map(person => <option key={person} value={person}>{person}</option>)}
             </select>
-            <select value={developmentSprintFilter} onChange={e => setDevelopmentSprintFilter(e.target.value)}
-              style={{ padding: '9px 12px', borderRadius: 10, border: `1px solid ${brd}`, background: T.page, color: T.text, fontSize: 13 }}>
-              <option value="">Todas as Sprints</option>
-              <option value="none">Tarefas sem Sprint</option>
-              {developmentSprints.map(sprint => <option key={sprint.id} value={sprint.id}>{sprint.name}</option>)}
-            </select>
           </>}
-          {filterActive && <button className="cs-btn cs-ghost" onClick={() => { setFilterText(''); setFilterCreator(null); setFilterAssignee(null); setDevelopmentSprintFilter(''); }} style={{ background: 'transparent', color: T.textT, fontSize: 12, fontWeight: 700, padding: '6px 10px', borderRadius: 8 }}>Limpar ✕</button>}
+          {filterActive && <button className="cs-btn cs-ghost" onClick={() => { setFilterText(''); setFilterCreator(null); setFilterAssignee(null); }} style={{ background: 'transparent', color: T.textT, fontSize: 12, fontWeight: 700, padding: '6px 10px', borderRadius: 8 }}>Limpar ✕</button>}
         </div>
       )}
 
@@ -850,7 +872,7 @@ export default function ConexaoSetorial({
         ) : (
           <>
             {visibleLists.map(list => {
-              const listCards = cards.filter(c => c.list_id === list.id && passesFilter(c)).sort((a, b) => a.position - b.position);
+              const listCards = filteredCardsByList.get(list.id) || EMPTY_ITEMS;
               const isDoneList = /conclu/i.test(list.title || '');
               const isListDragging = dragList === list.id;
               const listDropSide = dragOverList && dragOverList.listId === list.id ? (dragOverList.before ? 'inset 3px 0 0 0 #A24CE0' : 'inset -3px 0 0 0 #A24CE0') : 'none';
@@ -892,9 +914,6 @@ export default function ConexaoSetorial({
                     {listCards.map((c, idx) => {
                       const imgs = c.images || [];
                       const descPrev = stripHtml(c.description);
-                      const attachedSprint = developmentMode
-                        ? developmentSprints.find(sprint => sprint.id === developmentSprintAssignments[c.id])
-                        : null;
                       const showLine = dragOver && dragOver.listId === list.id && dragOver.index === idx;
                       return (
                         <React.Fragment key={c.id}>
@@ -918,9 +937,7 @@ export default function ConexaoSetorial({
                                 style={{ flexShrink: 0, width: 17, height: 17, borderRadius: '50%', cursor: 'pointer', display: 'grid', placeItems: 'center', border: 'none', background: '#22C55E', color: '#fff', padding: 0 }}>
                                 <Ic n="checkMark" size={10} sw={3} />
                               </button>
-                              <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, lineHeight: 1.4, color: T.textS, textDecoration: 'line-through', textDecorationColor: 'rgba(34,197,94,.6)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.title}
-                                {attachedSprint && <span style={{ display: 'block', marginTop: 3, color: T.blue, fontSize: 9.5, fontWeight: 800, textDecoration: 'none' }}>{attachedSprint.name}</span>}
-                              </div>
+                              <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, lineHeight: 1.4, color: T.textS, textDecoration: 'line-through', textDecorationColor: 'rgba(34,197,94,.6)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.title}</div>
                               <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
                                 {imgs.length > 0 && <span style={{ display: 'flex', alignItems: 'center', gap: 2, fontSize: 10.5, fontWeight: 700, color: T.textT }}><Ic n="image" size={11} /></span>}
                                 {(c.assignees || []).length > 0 && (
@@ -953,7 +970,6 @@ export default function ConexaoSetorial({
                               </button>
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.35, color: T.text }}>{c.title}</div>
-                                {attachedSprint && <div style={{ marginTop: 5, color: T.blue, fontSize: 10, fontWeight: 800 }}>{attachedSprint.name}</div>}
                                 {descPrev && (
                                   <div style={{ fontSize: 13, color: T.textS, marginTop: 6, lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{descPrev}</div>
                                 )}
