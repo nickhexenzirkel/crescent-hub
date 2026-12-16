@@ -18,6 +18,8 @@ import DashboardRH from './modules/dashboard-rh';
 import CentralAlexa from './modules/central-alexa';
 import FaturamentoPortal from './modules/faturamento';
 import ConexaoSetorial from './modules/conexao-setorial';
+import Desenvolvimento from './modules/desenvolvimento';
+import { podeAcessarDesenvolvimento } from './modules/desenvolvimento/access';
 import MercadoEstelar from './modules/mercado-estelar';
 import UnikoFit from './modules/uniko-fit';
 import InfoAdicional from './modules/info-adicional';
@@ -498,6 +500,7 @@ export default function CrescentHub() {
   }, [authUser]); // eslint-disable-line
 
   const handleModuleSelect = (id, initialTab) => {
+    if (id === 'desenvolvimento' && !podeAcessarDesenvolvimento(authUser)) return;
     if (id === 'uniko-fit' && !UNIKO_FIT_ATIVO) return;
     if (id === 'amigo-secreto' && !AMIGO_SECRETO_ATIVO) return;
     if (id === 'apresentacao' && authUser?.role !== 'admin') return;
@@ -522,7 +525,7 @@ export default function CrescentHub() {
     // Modo restrito (cargo com restrict_only): quem tem cargo assim só vê os
     // módulos marcados nele — exceto o Amigo Secreto, que é compartilhado.
     // Nunca vale pra admin/moderador, que continuam vendo tudo sempre.
-    if (cargoRestricted && !podeAdminOnly && !cargoModules.has(id) && !['colaborador', 'email', 'amigo-secreto'].includes(id)) return;
+    if (cargoRestricted && !podeAdminOnly && !cargoModules.has(id) && !['colaborador', 'email', 'amigo-secreto', 'desenvolvimento'].includes(id)) return;
     setPortalInitialTab(initialTab || null);
     navPush(id);
   };
@@ -1097,6 +1100,7 @@ export default function CrescentHub() {
           {screen==='alexa'       && <CentralAlexa        onBack={handleGoBack} userPhoto={userPhoto} initialTab={portalInitialTab} onlyTabs={isVisitante(authUser) ? abasVisitante(visitanteCfg,'alexa') : undefined}/>}
           {screen==='faturamento' && <FaturamentoPortal onBack={handleGoBack} authUser={authUser} cargoNames={cargoNames} initialTab={portalInitialTab} restrictedTabs={isVisitante(authUser) ? abasVisitante(visitanteCfg,'faturamento') : (isPlainColaborador ? cargoTabRestrictions['faturamento'] : undefined)}/>}
           {screen==='conexao-setorial' && <ConexaoSetorial onBack={handleGoBack} authUser={authUser} initialTab={portalInitialTab}/>}
+          {screen==='desenvolvimento' && podeAcessarDesenvolvimento(authUser) && <Desenvolvimento onBack={handleGoBack} authUser={authUser}/>}
           {screen==='info-adicional' && <InfoAdicional onBack={handleGoBack} onlyTabs={isVisitante(authUser) ? abasVisitante(visitanteCfg,'info-adicional') : undefined}/>}
           {screen==='uniko-safer' && (authUser?.role==='admin'||authUser?.role==='moderador'||cargoModules.has('uniko-safer')) && <UnikoSafer onBack={handleGoBack}/>}
           {screen==='uniko-security' && (authUser?.role==='admin'||cargoModules.has('uniko-security')) && <UnikoSecurity onBack={handleGoBack}/>}

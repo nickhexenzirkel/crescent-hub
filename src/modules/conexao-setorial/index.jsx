@@ -168,9 +168,13 @@ const Ic = ({ n, size = 16, sw = 2, style }) => (
 );
 
 // ─── Componente ───────────────────────────────────────────────────────────────
-export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
+export default function ConexaoSetorial({
+  onBack, authUser, initialTab, embedded = false, developmentMode = false,
+  disableSharing = false, developmentSprints = [], developmentSprintAssignments = {},
+}) {
   const isMobile = useIsMobile();
   const me = authUser?.name || getAuthUser()?.name || 'Colaborador';
+  const imageBucket = developmentMode ? 'uniko-development' : 'conexao';
 
   const isAdmin = (authUser?.role || getAuthUser()?.role) === 'admin';
 
@@ -194,21 +198,23 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
   // Convite pendente (veio da Caixa de Entrada): busca a linha fresca e mostra
   // o aceitar/recusar. Roda uma vez, independente de já estar numa sala ou não.
   useEffect(() => {
+    if (developmentMode) return undefined;
     const id = readPendingListInvite();
     if (!id) return;
     clearPendingListInvite();
     fetchListShare(id).then(row => { if (row && row.to_name === me && row.status === 'pendente') setPendingShare(row); });
-  }, [me]);
+  }, [me, developmentMode]);
 
   const carregarCompartilhados = useCallback(async () => { setCompartilhados(await fetchMyAcceptedShares()); }, []);
   useEffect(() => {
+    if (developmentMode) return undefined;
     carregarCompartilhados();
     const ch = sb.channel('conexao-list-shares-' + me)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conexao_list_shares' }, carregarCompartilhados)
       .subscribe();
     return () => { sb.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [developmentMode]);
 
   // Abre a sala em modo CONVIDADO: enxerga essa coluna + qualquer outra que eu
   // também tenha aceito NESSA MESMA sala (junta tudo que já foi liberado).
@@ -225,9 +231,19 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
   const pedidoRef = useRef(initialTab || null);
   const [salaPedida, setSalaPedida] = useState(null);
   const loadRooms = useCallback(async () => {
-    const { data } = await sb.from('conexao_rooms').select('*').order('position', { ascending: true });
-    setRooms(data || []);
+    let query = sb.from('conexao_rooms').select('*').order('position', { ascending: true });
+    if (developmentMode) query = query.eq('name', 'Desenvolvimento');
+    const { data } = await query;
+    const loadedRooms = data || [];
+    setRooms(loadedRooms);
     setRoomsLoading(false);
+    if (developmentMode) {
+      const developmentRoom = loadedRooms[0];
+      if (developmentRoom && !developmentRoom.pass_hash) {
+        setRoomId(developmentRoom.id);
+        return;
+      }
+    }
     const pedido = pedidoRef.current;
     if (pedido) {
       pedidoRef.current = null;
@@ -235,7 +251,7 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
       if (sala && (!sala.pass_hash || lidasNaSessao().includes(sala.id))) { marcarAberta(sala.id); setRoomId(sala.id); }
       else if (sala) setSalaPedida(sala);
     }
-  }, []);
+  }, [developmentMode]);
 
   const [lists, setLists] = useState([]);
   const [cards, setCards] = useState([]);
@@ -256,6 +272,8 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
   const [showFilters, setShowFilters] = useState(false);
   const [filterText, setFilterText] = useState('');
   const [filterCreator, setFilterCreator] = useState(null);
+  const [filterAssignee, setFilterAssignee] = useState(null);
+  const [developmentSprintFilter, setDevelopmentSprintFilter] = useState('');
   const [showArchived, setShowArchived] = useState(false);
 
   // notificações
@@ -311,7 +329,19 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
     const { data: cs } = ids.length
       ? await sb.from('conexao_cards').select('*').in('list_id', ids).order('position', { ascending: true })
       : { data: [] };
-    const cardsArr = cs || [];
+    const cardsArr = await Promise.all((cs || []).map(async card => {
+      if (!developmentMode || !Array.isArray(card.images) || !card.images.length) return card;
+      const images = await Promise.all(card.images.map(async image => {
+        if (!image.path) return image;
+        const { data: signed, error } = await sb.storage.from(imageBucket).createSignedUrl(image.path, 3600);
+        if (error) {
+          setToast({ title: 'Imagem indisponível', message: String(error) });
+          return image;
+        }
+        return { ...image, url: signed.signedUrl };
+      }));
+      return { ...card, images };
+    }));
     setLists(listsArr); setCards(cardsArr); setLoading(false);
 
     // diff p/ notificar (pula na 1ª carga)
@@ -332,7 +362,7 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
     }
     prevCardsRef.current = Object.fromEntries(cardsArr.map(c => [c.id, c]));
     firstLoadRef.current = false;
-  }, [fireNotif, roomId]);
+  }, [developmentMode, fireNotif, imageBucket, roomId]);
 
   const scheduleReload = useCallback(() => {
     clearTimeout(reloadTimer.current);
@@ -501,7 +531,8 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
   const removeImage = async (id, img) => {
     const { data } = await sb.from('conexao_cards').select('images').eq('id', id).single();
     await patchCard(id, { images: (data?.images || []).filter(x => x.path !== img.path) });
-    try { await sb.storage.from('conexao').remove([img.path]); } catch {}
+    const { error } = await sb.storage.from(imageBucket).remove([img.path]);
+    if (error) setToast({ title: 'Imagem não removida', message: String(error) });
   };
 
   // ── Salas: criar / senha / excluir (só admin) ───────────────
@@ -591,6 +622,7 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
   // Caixa de Entrada dele; aceitando, ele passa a ver só ela (ver guestListIds
   // acima e listShares.js). Quem já é convidado (guestListIds) não compartilha.
   const compartilharColuna = async (listId, listTitle, toName) => {
+    if (disableSharing) return false;
     const { error } = await sendListShare({
       toName, roomId, roomName: room?.name || 'KanBan', roomColor: room?.color,
       listId, listTitle,
@@ -669,15 +701,20 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
     if (c.archived) return false;   // arquivados não aparecem no quadro
     if (filterText && !(`${c.title} ${c.description}`.toLowerCase().includes(filterText.toLowerCase()))) return false;
     if (filterCreator && c.created_by !== filterCreator) return false;
+    if (developmentMode && filterAssignee && !(c.assignees || []).includes(filterAssignee)) return false;
+    if (developmentMode && developmentSprintFilter === 'none' && developmentSprintAssignments[c.id]) return false;
+    if (developmentMode && developmentSprintFilter && developmentSprintFilter !== 'none'
+      && developmentSprintAssignments[c.id] !== developmentSprintFilter) return false;
     return true;
   };
-  const filterActive = filterText || filterCreator;
+  const filterActive = filterText || filterCreator || (developmentMode && (filterAssignee || developmentSprintFilter));
   // Modo convidado: só as colunas liberadas (e os cards delas) existem pra
   // tela — nada de "esconder com CSS", as outras colunas nem entram nesses
   // arrays, então não vazam em busca, "mover para", arquivados etc.
   const visibleLists = guestListIds ? lists.filter(l => guestListIds.includes(l.id)) : lists;
   const visibleCards = guestListIds ? cards.filter(c => guestListIds.includes(c.list_id)) : cards;
   const creators = [...new Set(visibleCards.filter(c => !c.archived).map(c => c.created_by).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const responsibles = [...new Set(visibleCards.filter(c => !c.archived).flatMap(c => c.assignees || []))].sort((a, b) => a.localeCompare(b));
   const archivedCards = visibleCards.filter(c => c.archived).sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
   const archivedCount = archivedCards.length;
 
@@ -700,7 +737,15 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
   const LIST_W_MIN = isMobile ? 240 : 232;
   const LIST_W_MAX = 320;
 
-  const shellStyle = { position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: T.page, color: T.text, fontFamily: 'var(--font-body)' };
+  const shellStyle = {
+    position: embedded ? 'relative' : 'fixed',
+    inset: embedded ? undefined : 0,
+    width: embedded ? '100%' : undefined,
+    height: embedded ? '100%' : undefined,
+    minHeight: 0,
+    display: 'flex', flexDirection: 'column', overflow: 'hidden',
+    background: T.page, color: T.text, fontFamily: 'var(--font-body)',
+  };
   // Fundo animado (blobs "lava lamp") e transições/keyframes removidos daqui:
   // com o board cheio de cards, o custo somado derrubava o FPS pra ~44 mesmo
   // sem blur (ver perf_fundo_bolhas). KanBan agora é a única tela sem esse
@@ -745,7 +790,7 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
         {/* voltar = sai da sala e volta pro lobby (não sai do módulo); limpa o
             modo convidado, senão uma sala aberta depois pela senha herdaria a
             restrição de colunas de quem nem é dela. */}
-        <button className="cs-btn cs-ghost" onClick={() => { setRoomId(null); setGuestListIds(null); }} title="Voltar para as salas"
+        <button className="cs-btn cs-ghost" onClick={() => { if (embedded) onBack?.(); else { setRoomId(null); setGuestListIds(null); } }} title={embedded ? 'Voltar ao Painel' : 'Voltar para as salas'}
           style={{ background: 'transparent', color: T.text, width: 38, height: 38, borderRadius: 12, display: 'grid', placeItems: 'center' }}><Ic n="back" size={20} /></button>
         <div style={{ width: 40, height: 40, borderRadius: 12, background: room?.color || UNIKO_GRAD, display: 'grid', placeItems: 'center', color: '#fff', boxShadow: '0 4px 14px rgba(160,60,190,.4)' }}><Ic n="board" size={21} /></div>
         <div style={{ marginRight: 'auto' }}>
@@ -781,7 +826,20 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
             <option value="">Todos os criadores</option>
             {creators.map(p => <option key={p} value={p}>{p}</option>)}
           </select>
-          {filterActive && <button className="cs-btn cs-ghost" onClick={() => { setFilterText(''); setFilterCreator(null); }} style={{ background: 'transparent', color: T.textT, fontSize: 12, fontWeight: 700, padding: '6px 10px', borderRadius: 8 }}>Limpar ✕</button>}
+          {developmentMode && <>
+            <select value={filterAssignee || ''} onChange={e => setFilterAssignee(e.target.value || null)}
+              style={{ padding: '9px 12px', borderRadius: 10, border: `1px solid ${brd}`, background: T.page, color: T.text, fontSize: 13 }}>
+              <option value="">Todos os responsáveis</option>
+              {responsibles.map(person => <option key={person} value={person}>{person}</option>)}
+            </select>
+            <select value={developmentSprintFilter} onChange={e => setDevelopmentSprintFilter(e.target.value)}
+              style={{ padding: '9px 12px', borderRadius: 10, border: `1px solid ${brd}`, background: T.page, color: T.text, fontSize: 13 }}>
+              <option value="">Todas as Sprints</option>
+              <option value="none">Tarefas sem Sprint</option>
+              {developmentSprints.map(sprint => <option key={sprint.id} value={sprint.id}>{sprint.name}</option>)}
+            </select>
+          </>}
+          {filterActive && <button className="cs-btn cs-ghost" onClick={() => { setFilterText(''); setFilterCreator(null); setFilterAssignee(null); setDevelopmentSprintFilter(''); }} style={{ background: 'transparent', color: T.textT, fontSize: 12, fontWeight: 700, padding: '6px 10px', borderRadius: 8 }}>Limpar ✕</button>}
         </div>
       )}
 
@@ -834,6 +892,9 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
                     {listCards.map((c, idx) => {
                       const imgs = c.images || [];
                       const descPrev = stripHtml(c.description);
+                      const attachedSprint = developmentMode
+                        ? developmentSprints.find(sprint => sprint.id === developmentSprintAssignments[c.id])
+                        : null;
                       const showLine = dragOver && dragOver.listId === list.id && dragOver.index === idx;
                       return (
                         <React.Fragment key={c.id}>
@@ -857,7 +918,9 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
                                 style={{ flexShrink: 0, width: 17, height: 17, borderRadius: '50%', cursor: 'pointer', display: 'grid', placeItems: 'center', border: 'none', background: '#22C55E', color: '#fff', padding: 0 }}>
                                 <Ic n="checkMark" size={10} sw={3} />
                               </button>
-                              <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, lineHeight: 1.4, color: T.textS, textDecoration: 'line-through', textDecorationColor: 'rgba(34,197,94,.6)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.title}</div>
+                              <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, lineHeight: 1.4, color: T.textS, textDecoration: 'line-through', textDecorationColor: 'rgba(34,197,94,.6)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.title}
+                                {attachedSprint && <span style={{ display: 'block', marginTop: 3, color: T.blue, fontSize: 9.5, fontWeight: 800, textDecoration: 'none' }}>{attachedSprint.name}</span>}
+                              </div>
                               <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
                                 {imgs.length > 0 && <span style={{ display: 'flex', alignItems: 'center', gap: 2, fontSize: 10.5, fontWeight: 700, color: T.textT }}><Ic n="image" size={11} /></span>}
                                 {(c.assignees || []).length > 0 && (
@@ -890,6 +953,7 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
                               </button>
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.35, color: T.text }}>{c.title}</div>
+                                {attachedSprint && <div style={{ marginTop: 5, color: T.blue, fontSize: 10, fontWeight: 800 }}>{attachedSprint.name}</div>}
                                 {descPrev && (
                                   <div style={{ fontSize: 13, color: T.textS, marginTop: 6, lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{descPrev}</div>
                                 )}
@@ -1083,11 +1147,13 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
         <CardModal card={selectedCard} me={me} people={people} onClose={() => setSelectedId(null)}
           lists={visibleLists} onPatch={patchCard} onPatchLog={patchLog} onLog={logHistory}
           onDelete={deleteCard} onArchive={archiveCard} onCopy={copyCard} onComment={appendComment}
-          onAddImages={addImages} onRemoveImage={removeImage} isMobile={isMobile} />
+          onAddImages={addImages} onRemoveImage={removeImage} isMobile={isMobile}
+          onImageError={error => setToast({ title: 'Imagem não enviada', message: String(error) })}
+          storageBucket={imageBucket} privateStorage={developmentMode} />
       )}
 
       {/* ── Modal "Compartilhar esta coluna" ── */}
-      {shareModal && (
+      {shareModal && !disableSharing && (
         <CompartilharColunaModal listTitle={shareModal.listTitle} brd={brd} cardBg={T.surface || '#fff'}
           onFechar={() => setShareModal(null)}
           onEnviar={async (toName) => { const ok = await compartilharColuna(shareModal.listId, shareModal.listTitle, toName); if (ok) setShareModal(null); }} />
@@ -1097,7 +1163,7 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
 }
 
 // ─── Modal de detalhes do card (layout horizontal estilo KanBan) ───────────────
-function CardModal({ card, me, people, onClose, lists, onPatchLog, onDelete, onArchive, onCopy, onComment, onAddImages, onRemoveImage, isMobile }) {
+function CardModal({ card, me, people, onClose, lists, onPatchLog, onDelete, onArchive, onCopy, onComment, onAddImages, onRemoveImage, onImageError, isMobile, storageBucket = 'conexao', privateStorage = false }) {
   const [title, setTitle] = useState(card.title);
   const [comment, setComment] = useState('');
   const [showAssign, setShowAssign] = useState(false);
@@ -1144,11 +1210,19 @@ function CardModal({ card, me, people, onClose, lists, onPatchLog, onDelete, onA
       try {
         const ext = ((f.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '')) || 'png';
         const path = `${card.id}/${uid()}.${ext}`;
-        const { error } = await sb.storage.from('conexao').upload(path, f, { contentType: f.type || 'image/png', upsert: false });
+        const { error } = await sb.storage.from(storageBucket).upload(path, f, { contentType: f.type || 'image/png', upsert: false });
         if (error) throw error;
-        const { data } = sb.storage.from('conexao').getPublicUrl(path);
-        out.push({ url: data.publicUrl, path, name: f.name || 'imagem' });
-      } catch (e) { console.error('[conexao] upload de imagem falhou:', e); }
+        if (privateStorage) {
+          const { data, error: signedError } = await sb.storage.from(storageBucket).createSignedUrl(path, 3600);
+          if (signedError) throw signedError;
+          out.push({ url: data.signedUrl, path, name: f.name || 'imagem' });
+        } else {
+          const { data } = sb.storage.from(storageBucket).getPublicUrl(path);
+          out.push({ url: data.publicUrl, path, name: f.name || 'imagem' });
+        }
+      } catch (error) {
+        onImageError?.(error);
+      }
     }
     if (out.length) await onAddImages(card.id, out);
     setUploading(false);

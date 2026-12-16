@@ -18,6 +18,7 @@ import { aplicarVisibilidade, useVisibilidade } from './visibilidade';
 import { isVisitante } from './visitante';
 import { useVisitanteConfig, moduloLiberadoVisitante, abasVisitante } from './visitanteConfig';
 import { AMIGO_SECRETO_ATIVO, UNIKO_FIT_ATIVO } from './featureFlags';
+import { podeAcessarDesenvolvimento } from '../modules/desenvolvimento/access';
 
 /* Ordem pessoal dos módulos na tela — por usuário (mesmo padrão de outras
    preferências client-only do app: chave por CPF, senão nome, senão 'anon'). */
@@ -582,6 +583,13 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
       <path d="m3 7 9 6 9-6" />
     </svg>
   );
+  const IcoDesenvolvimento = (
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="M8 9h8M8 13h5M8 17h3" />
+      <path d="M7 4V2m10 2V2" />
+    </svg>
+  );
   const allMods = [
     // `fixo`: o Portal é o módulo principal — sempre o primeiro, e nasce grande.
     {id:'colaborador',      label:'Portal do Colaborador', sub:'Portal RH completo',               icon:IcoColab,       color:T.gold, bg:T.goldGl, tag:'Principal',  adminOnly:false, fixo:true},
@@ -595,6 +603,8 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
     {id:'ponto',            label:'Ponto Eletrônico',      sub:'Leitor de arquivo AFD',            icon:IcoPonto,       color:T.gold, bg:T.goldGl, tag:'Admin',      adminOnly:true},
     {id:'mercado-estelar',  label:'Prisma Store',          sub:'Loja de benefícios e recompensas', icon:IcoMercado,     color:T.gold, bg:T.goldGl, tag:'Recompensas', adminOnly:false},
     {id:'conexao-setorial', label:'KanBan',                sub:'Quadro Kanban · Salas por assunto',  icon:IcoConexao,        color:T.gold, bg:T.goldGl, tag:'Equipe',     adminOnly:false},
+    // Acesso individual, não liberável por cargo: restrito ao CPF autorizado.
+    {id:'desenvolvimento', label:'Desenvolvimento',        sub:'Central interna do projeto',         icon:IcoDesenvolvimento, color:T.blue, bg:T.blueGl||T.goldGl, tag:'Privado', adminOnly:false},
     {id:'info-adicional',   label:'Informações Adicionais', sub:'Instalar app · Sobre o Uniko',     icon:IcoInfo,        color:T.blue, bg:T.blueGl||T.goldGl, tag:'Guia', adminOnly:false},
     {id:'uniko-safer',      label:'Uniko Safer',           sub:'Conversas do WhatsApp organizadas', icon:IcoSafer,       color:T.gold, bg:T.goldGl, tag:'Admin',      adminOnly:true},
     // Só admin vê (não moderador) — pedido explícito: dado sensível vindo da
@@ -633,6 +643,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
     .filter(m => {
       if (m.id === 'uniko-fit' && !UNIKO_FIT_ATIVO) return false;
       if (m.id === 'amigo-secreto' && !AMIGO_SECRETO_ATIVO) return false;
+      if (m.id === 'desenvolvimento') return podeAcessarDesenvolvimento(authUser) && !visitante;
       if (m.id === 'email') return !visitante;
       if (m.id === 'colaborador') return !visitante || moduloLiberadoVisitante(visitanteCfg, m.id);
       // Visitante: Dashboard RH → Configurar Visitante decide módulo por módulo
@@ -657,7 +668,7 @@ const ModuleSelector = ({onSelect, authUser, onLogout, onOpenNotificationSetting
   // Computador: 1ª vez (sem ordem salva) usa esta sequência. Depois que a
   // pessoa reorganiza, lista do celular e grade do computador seguem a MESMA
   // ordem escolhida por ela.
-  const ORDEM_PADRAO = ['colaborador','mercado-estelar','alexa','faturamento','dashboard','conexao-setorial','ponto','uniko-fit','info-adicional','uniko-safer','uniko-security','7-beneficios','uniko-call','prestacao-contas','email'];
+  const ORDEM_PADRAO = ['colaborador','mercado-estelar','alexa','faturamento','dashboard','conexao-setorial','desenvolvimento','ponto','uniko-fit','info-adicional','uniko-safer','uniko-security','7-beneficios','uniko-call','prestacao-contas','email'];
   const modsTela = order.length ? mods : fixarPrincipal(applyOrder(filteredMods, ORDEM_PADRAO));
   /* Reordenar no celular é por SETAS, não arrastando. Não é preguiça: o
      drag-and-drop HTML5 (o mesmo que a grade usa no computador) simplesmente não
