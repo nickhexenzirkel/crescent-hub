@@ -256,7 +256,7 @@ export const usePrismaResumo = () => {
      • prismas recebidos: envio de colega, presente ou crédito do RH
        (check-in e missão ela mesma fez, então ficam de fora);
      • convite pra jogar Uniko Paint / Uniko Stop;
-     • convite pra uma COLUNA do Trello (Conexão Setorial) compartilhada com ela;
+     • convite pra uma COLUNA do KanBan (Conexão Setorial) compartilhada com ela;
      • Uniko Fit: curtida/comentário na foto dela, mensagem nova no grupo;
      • evento novo na agenda;
      • justificativa do ponto: a solicitação dela em análise, aprovada (o RH
@@ -335,11 +335,11 @@ const itemPrisma = (r) => {
 const itemConvite = (r) => ({ id: `gi:${r.id}`, tipo: 'convite', subtipo: r.game, quando: r.created_at, jogo: r.game, sala: r.room_id,
   titulo: `${r.from_name ? nomeChamado(r.from_name) : 'Alguém'} te chamou pra jogar ${JOGO[r.game]?.nome || 'um jogo'}`,
   sub: r.room_name ? `Sala ${r.room_name}` : 'Toque pra entrar', destino: ['colaborador', JOGO[r.game]?.aba || 'inicio'] });
-// Convite pra uma COLUNA do Trello (Conexão Setorial) — não a sala inteira. Ver
+// Convite pra uma COLUNA do KanBan (Conexão Setorial) — não a sala inteira. Ver
 // listShares.js/conexao-setorial (guestListIds). shareId carrega pro clique
-// deixar o convite "pendente" pro Trello mostrar o aceitar/recusar ao abrir.
+// deixar o convite "pendente" pro KanBan mostrar o aceitar/recusar ao abrir.
 const itemListaCompartilhada = (r) => ({ id: `cls:${r.id}`, tipo: 'lista_compartilhada', subtipo: 'pendente', quando: r.created_at, shareId: r.id,
-  titulo: `${r.from_name ? nomeChamado(r.from_name) : 'Alguém'} compartilhou a coluna "${r.list_title}" com você no Trello`,
+  titulo: `${r.from_name ? nomeChamado(r.from_name) : 'Alguém'} compartilhou a coluna "${r.list_title}" com você no KanBan`,
   sub: r.room_name ? `Sala ${r.room_name} · Toque pra ver e aceitar` : 'Toque pra ver e aceitar', destino: ['conexao-setorial'] });
 // Uniko Fit — curtida/comentário na SUA foto e mensagem no grupo (chat geral).
 const itemFitCurtida = (r) => {
@@ -497,7 +497,7 @@ export const useCaixaEntrada = (authUser, ativo = true) => {
     for (const j of pj) if (j.abonado !== false) abonos[j.data] = j;
     const diasDeSolicitacao = new Set(ps.filter(x => x.status !== 'pendente').map(x => x.data_ref));
     const idsAtuais = new Set(ps.map(x => itemSolicitacao(x, abonos).id));
-    // Convite de coluna do Trello: só mostra enquanto "pendente" — aceito/recusado sai sozinho.
+    // Convite de coluna do KanBan: só mostra enquanto "pendente" — aceito/recusado sai sozinho.
     const idsPc = new Set(pc.map(itemPrestacao).filter(Boolean).map(i => i.id));
     const idsFb = new Set(fb.map(x => `fb:${x.id}`));
     const idsClsPendentes = new Set(cls.filter(x => x.status === 'pendente').map(x => `cls:${x.id}`));
@@ -572,7 +572,7 @@ export const useCaixaEntrada = (authUser, ativo = true) => {
         ({ new: r }) => { if (r) juntar([itemComunicado(r)]); })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'correios' },
         ({ new: r }) => { if (r?.to_name === nome) juntar([itemCorreio(r)]); })
-      // Convite de coluna do Trello: o payload do realtime não traz o join com a
+      // Convite de coluna do KanBan: o payload do realtime não traz o join com a
       // sala/lista (isso já vem no INSERT em si), então dá pra montar direto; já
       // aceitar/recusar só muda o status — refaz a consulta pra sumir da caixa.
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conexao_list_shares' },

@@ -37,7 +37,7 @@ const VisibilidadeTab = ({ cardBg }) => {
       <div style={{ fontSize: 20, fontWeight: 800, color: T.text }}>Módulos e Abas</div>
       <div style={{ fontSize: 12.5, color: T.textT, margin: '2px 0 16px', lineHeight: 1.5 }}>
         Regras de visibilidade e nome criadas pelo agente. Pra criar uma nova, faça um pedido em <b>Pedidos de Ajuste</b> —
-        por exemplo: <i>"esconder o Uniko Wave para o Nicolas"</i>, <i>"renomear o módulo Trello para Quadro"</i> ou <i>"tirar o Uniko Sereia do Nicolas Andrade"</i> (essa última remove da coleção dele).
+        por exemplo: <i>"esconder o Uniko Wave para o Nicolas"</i>, <i>"renomear o módulo KanBan para Quadro"</i> ou <i>"tirar o Uniko Sereia do Nicolas Andrade"</i> (essa última remove da coleção dele).
       </div>
       {erro && <div style={{ padding: '10px 12px', borderRadius: 10, marginBottom: 14, fontSize: 12.5, color: T.danger, background: `${T.danger}18`, border: `1px solid ${T.danger}44` }}>{erro}</div>}
       {rows === null ? <div style={{ fontSize: 13, color: T.textT }}>Carregando…</div>

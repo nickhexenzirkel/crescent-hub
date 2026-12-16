@@ -773,7 +773,7 @@ const UnikoSafer = ({ onBack }) => {
       // Só re-renderiza quando o log/status realmente mudou — fazia
       // setState (e reflow da tela toda) a cada 2s mesmo sem novidade
       // nenhuma, e isso já tinha derrubado o FPS em outro módulo antes
-      // (ver commit do Trello removendo backdrop-filter dos modais).
+      // (ver commit do KanBan removendo backdrop-filter dos modais).
       const logs = data.logs || [];
       if (logs.length !== lastLogCount) { lastLogCount = logs.length; setAutoLog(logs); }
       if (data.status !== lastStatus) { lastStatus = data.status; setAutoJobStatus(data.status); }

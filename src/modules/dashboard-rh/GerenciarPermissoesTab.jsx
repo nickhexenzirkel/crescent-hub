@@ -227,7 +227,7 @@ const GerenciarPermissoesTab = ({ cardBg }) => {
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 12.5, fontWeight: 700, color: cargo.restrict_only ? T.gold : T.text }}>Modo restrito</div>
                     <div style={{ fontSize: 11.5, color: T.textT, marginTop: 2, lineHeight: 1.5 }}>
-                      Quem tem esse cargo só vê os módulos marcados abaixo — inclusive os que normalmente são abertos pra todo mundo (Portal do Colaborador, Prisma Store, Central Alexa, Trello...). Nunca afeta Administrador/Moderador.
+                      Quem tem esse cargo só vê os módulos marcados abaixo — inclusive os que normalmente são abertos pra todo mundo (Portal do Colaborador, Prisma Store, Central Alexa, KanBan...). Nunca afeta Administrador/Moderador.
                     </div>
                   </div>
                 </div>

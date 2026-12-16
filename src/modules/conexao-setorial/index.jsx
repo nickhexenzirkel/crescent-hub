@@ -1,5 +1,5 @@
 // src/modules/conexao-setorial/index.jsx
-// Conexão Setorial — quadro Kanban (estilo Trello) do time do Financeiro.
+// Conexão Setorial — quadro KanBan do time do Financeiro.
 // Substitui o antigo chat estilo WhatsApp. Real e compartilhado (Supabase +
 // realtime), com arrastar-e-soltar, prazos, responsáveis, etiquetas, checklists,
 // comentários e notificação desktop + som. Estética Uniko (rosa/roxo). Admin-only
@@ -40,7 +40,7 @@ const nowIso = () => new Date().toISOString();
 // Texto puro a partir do HTML da descrição (pra prévia no card e no filtro).
 const stripHtml = (h) => String(h || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 // Remove cor/fundo colados de fora (ex: trecho copiado de um editor/terminal escuro), que senão fica
-// fixo no HTML salvo e ignora o tema claro/escuro do Trello.
+// fixo no HTML salvo e ignora o tema claro/escuro do KanBan.
 const stripInlineColors = (h) => String(h || '')
   .replace(/\sstyle="[^"]*"/gi, '')
   .replace(/\sstyle='[^']*'/gi, '')
@@ -592,7 +592,7 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
   // acima e listShares.js). Quem já é convidado (guestListIds) não compartilha.
   const compartilharColuna = async (listId, listTitle, toName) => {
     const { error } = await sendListShare({
-      toName, roomId, roomName: room?.name || 'Trello', roomColor: room?.color,
+      toName, roomId, roomName: room?.name || 'KanBan', roomColor: room?.color,
       listId, listTitle,
     });
     if (error) { setToast({ title: 'Não deu pra convidar', message: String(error) }); setTimeout(() => setToast(null), 4500); return false; }
@@ -703,7 +703,7 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
   const shellStyle = { position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: T.page, color: T.text, fontFamily: 'var(--font-body)' };
   // Fundo animado (blobs "lava lamp") e transições/keyframes removidos daqui:
   // com o board cheio de cards, o custo somado derrubava o FPS pra ~44 mesmo
-  // sem blur (ver perf_fundo_bolhas). Trello agora é a única tela sem esse
+  // sem blur (ver perf_fundo_bolhas). KanBan agora é a única tela sem esse
   // efeito — o resto do app continua com bolhaGradiente normalmente.
   const CS_CSS = `
         .cs-scroll::-webkit-scrollbar{height:10px;width:10px}
@@ -749,7 +749,7 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
           style={{ background: 'transparent', color: T.text, width: 38, height: 38, borderRadius: 12, display: 'grid', placeItems: 'center' }}><Ic n="back" size={20} /></button>
         <div style={{ width: 40, height: 40, borderRadius: 12, background: room?.color || UNIKO_GRAD, display: 'grid', placeItems: 'center', color: '#fff', boxShadow: '0 4px 14px rgba(160,60,190,.4)' }}><Ic n="board" size={21} /></div>
         <div style={{ marginRight: 'auto' }}>
-          <div style={{ fontWeight: 800, fontSize: isMobile ? 16 : 19, fontFamily: 'var(--font-brand)', background: UNIKO_GRAD, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: '.01em' }}>{room?.name || 'Trello'}</div>
+          <div style={{ fontWeight: 800, fontSize: isMobile ? 16 : 19, fontFamily: 'var(--font-brand)', background: UNIKO_GRAD, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: '.01em' }}>{room?.name || 'KanBan'}</div>
           <div style={{ fontSize: 11.5, color: T.textT, fontWeight: 600 }}>
             {guestListIds
               ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#A24CE0' }}><Ic n="users" size={12} /> Acesso compartilhado · {visibleLists.length === 1 ? '1 coluna' : `${visibleLists.length} colunas`}</span>
@@ -1096,7 +1096,7 @@ export default function ConexaoSetorial({ onBack, authUser, initialTab }) {
   );
 }
 
-// ─── Modal de detalhes do card (layout horizontal estilo Trello) ───────────────
+// ─── Modal de detalhes do card (layout horizontal estilo KanBan) ───────────────
 function CardModal({ card, me, people, onClose, lists, onPatchLog, onDelete, onArchive, onCopy, onComment, onAddImages, onRemoveImage, isMobile }) {
   const [title, setTitle] = useState(card.title);
   const [comment, setComment] = useState('');
@@ -1446,7 +1446,7 @@ function ConviteColunaModal({ share, onAceitar, onRecusar, onFechar, brd, cardBg
         <div style={{ width: 46, height: 46, borderRadius: 12, background: share.room_color || '#A24CE0', display: 'grid', placeItems: 'center', color: '#fff', marginBottom: 14 }}>
           <Ic n="share" size={22} />
         </div>
-        <div style={{ fontFamily: 'var(--font-brand)', fontSize: 17, fontWeight: 800, color: T.text, marginBottom: 6 }}>Convite pra uma coluna do Trello</div>
+        <div style={{ fontFamily: 'var(--font-brand)', fontSize: 17, fontWeight: 800, color: T.text, marginBottom: 6 }}>Convite pra uma coluna do KanBan</div>
         <div style={{ fontSize: 13.5, color: T.textS, lineHeight: 1.6 }}>
           <b>{share.from_name}</b> compartilhou a coluna <b>"{share.list_title}"</b> da sala <b>{share.room_name}</b> com você.
           Vocês dois vão poder ver e editar essa coluna juntos — as outras colunas dessa sala continuam só dele(a).

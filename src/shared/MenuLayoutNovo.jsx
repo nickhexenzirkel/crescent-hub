@@ -1320,7 +1320,7 @@ const WidgetCaixa = ({ tam, authUser, onSelect, ...moldura }) => {
     // Convite recente: deixa a sala "pendente" pra o jogo entrar direto nela
     // (mesma ponte que o popup de convite do App usa). Convite velho só abre o jogo.
     if (it.tipo === 'convite' && conviteRecente(it)) setPendingJoin(it.jogo, it.sala);
-    // Convite de coluna do Trello: deixa "pendente" pro módulo abrir o
+    // Convite de coluna do KanBan: deixa "pendente" pro módulo abrir o
     // aceitar/recusar assim que montar (mesma ponte, ver listShares.js).
     if (it.tipo === 'lista_compartilhada') setPendingListInvite(it.shareId);
     setAberta(false);

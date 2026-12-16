@@ -1,10 +1,10 @@
 // src/shared/listShares.js
-// Compartilhar UMA coluna do Trello (Conexão Setorial) com um colega — ele vê
+// Compartilhar UMA coluna do KanBan (Conexão Setorial) com um colega — ele vê
 // só aquela coluna, não a sala inteira. Ver supabase_conexao_setorial_list_shares.sql
 // e conexao-setorial/index.jsx (guestListIds, quem de fato aplica a restrição).
 import { supabase, getAuthUser } from '../contexts/user';
 
-// "Convite pendente" que o Trello deve abrir assim que montar — mesma ideia
+// "Convite pendente" que o KanBan deve abrir assim que montar — mesma ideia
 // do JOIN_KEY de gameInvites.js, só que aqui não é "entra na sala", é "mostra
 // o convite de coluna pra aceitar/recusar".
 const PENDING_KEY = 'uniko_list_share_pending';

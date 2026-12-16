@@ -12,7 +12,7 @@ export const MODULES_CATALOG = [
   { id: 'dashboard', label: 'Dashboard RH' },
   { id: 'ponto', label: 'Ponto Eletrônico' },
   { id: 'mercado-estelar', label: 'Prisma Store' },
-  { id: 'conexao-setorial', label: 'Trello' },
+  { id: 'conexao-setorial', label: 'KanBan' },
   { id: 'info-adicional', label: 'Informações Adicionais' },
   { id: 'uniko-safer', label: 'Uniko Safer' },
   { id: 'uniko-security', label: 'Uniko WhatsApp' },

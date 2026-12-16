@@ -96,7 +96,7 @@ export const CATALOGO = [
     ],
   },
   {
-    modulo: 'conexao-setorial', label: 'Trello (Conexão Setorial)', padrao: false,
+    modulo: 'conexao-setorial', label: 'KanBan (Conexão Setorial)', padrao: false,
     abas: [],
   },
   {

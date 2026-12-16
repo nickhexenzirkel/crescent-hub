@@ -637,7 +637,7 @@ const EfeitoNatal = () => {
 /* ───────────────────────── Onde o modo sazonal aparece ─────────────────────────
    Pedido explícito do dono, 18/10/2026: só no menu de módulos, Central Alexa,
    aba Início do Portal e Prisma Store — nada de abóbora/bruxa/fantasma/trenó
-   dentro do Trello, Uniko Wave, Uniko Detetive, Uniko Paint, Uniko Camera e
+   dentro do KanBan, Uniko Wave, Uniko Detetive, Uniko Paint, Uniko Camera e
    demais telas/abas que não estão nessa lista. */
 const TELAS_PERMITIDAS = new Set(['modules', 'alexa', 'mercado-estelar']);
 // Telas que também contam como "entrando num módulo" pro burst de morcegos —

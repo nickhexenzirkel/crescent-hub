@@ -79,7 +79,7 @@ export const catalogoAtalhos = (authUser, salas = [], tabRestrictions = {}) => {
       abas: NAV_OFICINA.filter(n => n.id !== 'inicio'
         && (n.tabGate ? canSeeTab(n.id, authUser, isAdmin) : (!n.adminOnly || isAdmin))
         && permitido('faturamento', n.id)) },
-    { modulo:'conexao-setorial', nome:'Trello',
+    { modulo:'conexao-setorial', nome:'KanBan',
       abas: salas.map(s => ({ id:s.id, label:s.name || 'Sala', icon:IcoSala, cor: /^#[0-9a-f]{6}$/i.test(s.color || '') ? s.color : null })) },
   ].filter(g => g.abas.length).map(g => ({
     ...g,
